@@ -274,6 +274,8 @@ public class SigNozTests : IDisposable
         var dir = Path.Combine(_root, ".generated", "signoz", "signoz");
         foreach (var script in new[] { "signoz/start.sh", "signoz/provision.sh", "clickhouse/start.sh" })
             Assert.DoesNotContain("\r", File.ReadAllText(Path.Combine(dir, script)));
+        // SigNoz also starts without a data volume: the image lacks the folder of its SQLite file
+        Assert.Contains("mkdir -p /var/lib/signoz\n", File.ReadAllText(Path.Combine(dir, "signoz/start.sh")));
         Assert.Equal("server_endpoint: ws://signoz:4320/v1/opamp\n", File.ReadAllText(Path.Combine(dir, "collector", "opamp.yaml")));
         Assert.Contains("tcp_port: 9000", File.ReadAllText(Path.Combine(dir, "clickhouse", "config.yaml")));
         Assert.Contains("0.0.0.0:4318", File.ReadAllText(Path.Combine(dir, "collector", "config.yaml")));
