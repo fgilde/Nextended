@@ -1,0 +1,103 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+using Nextended.Aspire.Hosting.N8n.Resources;
+
+namespace Nextended.Aspire.Hosting.N8n.Builders;
+
+/// <summary>
+/// The start command of the n8n container once the owner, the auto-login or managed credentials are configured: a setup script (passed as variable, so
+/// it works without bind mounts in publish mode too) prepares them, then the image's own entrypoint starts n8n. The command holds no <c>$</c>, which
+/// Docker Compose would read as one of its variables.
+/// </summary>
+internal static class N8nStartCommand
+{
+    internal const string SetupVariable = "N8N_ASPIRE_SETUP";
+    internal const string HookVariable = "N8N_ASPIRE_HOOK";
+    internal const string OwnerPasswordVariable = "N8N_ASPIRE_OWNER_PASSWORD";
+    internal const string VerifyUrlVariable = "N8N_ASPIRE_LOGIN_VERIFY_URL";
+    internal const string SignOutUrlVariable = "N8N_ASPIRE_LOGIN_SIGNOUT_URL";
+    internal const string CredentialsVariable = "N8N_ASPIRE_CREDENTIALS";
+
+    internal const string Script =
+        $"printenv {SetupVariable} | base64 -d > /tmp/n8n-aspire-setup.js && node /tmp/n8n-aspire-setup.js && . /tmp/n8n-aspire/env && exec tini -- /docker-entrypoint.sh";
+
+    internal static void Ensure(IResourceBuilder<N8nResource> builder)
+    {
+        var resource = builder.Resource;
+        if (resource.StartCommandConfigured)
+            return;
+
+        resource.StartCommandConfigured = true;
+        builder.WithEntrypoint("/bin/sh")
+            .WithArgs(context =>
+            {
+                context.Args.Clear();
+                context.Args.Add("-c");
+                context.Args.Add(Script);
+            })
+            .WithEnvironment(context => Apply(context, resource));
+    }
+
+    private static void Apply(EnvironmentCallbackContext context, N8nResource resource)
+    {
+        var env = context.EnvironmentVariables;
+        env[SetupVariable] = Base64("setup.js");
+
+        if (resource.OwnerEmail is { } email && resource.OwnerPassword is { } password)
+        {
+            env["N8N_INSTANCE_OWNER_MANAGED_BY_ENV"] = "true";
+            env["N8N_INSTANCE_OWNER_EMAIL"] = email;
+            env["N8N_INSTANCE_OWNER_FIRST_NAME"] = resource.OwnerFirstName;
+            env["N8N_INSTANCE_OWNER_LAST_NAME"] = resource.OwnerLastName;
+            env[OwnerPasswordVariable] = password;
+        }
+
+        if (resource.AutoLoginVerifyUrl is { } verifyUrl)
+        {
+            env[HookVariable] = Base64("auto-login.js");
+            env[VerifyUrlVariable] = verifyUrl;
+            if (Resolve(resource.AutoLoginSignOutUrl) is { } signOutUrl)
+                env[SignOutUrlVariable] = signOutUrl;
+        }
+
+        if (resource.Credentials.Count > 0)
+        {
+            var credentials = new JsonArray();
+            for (var i = 0; i < resource.Credentials.Count; i++)
+            {
+                var credential = resource.Credentials[i];
+                var data = new JsonObject();
+                foreach (var (field, value) in credential.Data)
+                {
+                    if (value is string text)
+                    {
+                        data[field] = text;
+                        continue;
+                    }
+
+                    // a value Aspire resolves (parameter, endpoint, expression) goes in a variable of its own; the setup script reads it from there
+                    var variable = $"{CredentialsVariable}_{i}_{data.Count}";
+                    env[variable] = value;
+                    data[field] = new JsonObject { ["env"] = variable };
+                }
+
+                credentials.Add(new JsonObject { ["id"] = credential.Id, ["name"] = credential.Name, ["type"] = credential.Type, ["data"] = data });
+            }
+
+            env[CredentialsVariable] = credentials.ToJsonString(JsonSerializerOptions.Default);
+        }
+    }
+
+    private static object? Resolve(object? value) => value is Func<string> lazy ? lazy() : value;
+
+    private static string Base64(string content)
+    {
+        using var stream = typeof(N8nStartCommand).Assembly.GetManifestResourceStream($"N8n/{content}")
+            ?? throw new InvalidOperationException($"The embedded n8n script {content} is missing.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(reader.ReadToEnd()));
+    }
+}

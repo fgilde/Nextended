@@ -122,6 +122,10 @@ public static class N8nImportExtensions
             resource.WorkflowStagingCleared = true;
         }
 
+        // n8n's import leaves every workflow unpublished; the ones exported as active are published after it (their production webhooks answer)
+        if (ActiveWorkflowId(json) is { } activeId && !resource.ActiveWorkflowIds.Contains(activeId))
+            resource.ActiveWorkflowIds.Add(activeId);
+
         var index = ++resource.SeededWorkflowCount;
         var safeName = Sanitize(originalName) ?? "workflow";
         var fileName = $"{index:D3}_{safeName}.json";
@@ -132,6 +136,25 @@ public static class N8nImportExtensions
         {
             container.WithBindMount(stagingDir, WorkflowsMountTarget, isReadOnly: true);
             resource.WorkflowsMountAdded = true;
+        }
+    }
+
+    internal static string? ActiveWorkflowId(string json)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            var root = document.RootElement;
+            return root.ValueKind == System.Text.Json.JsonValueKind.Object
+                   && root.TryGetProperty("active", out var active) && active.ValueKind == System.Text.Json.JsonValueKind.True
+                   && root.TryGetProperty("id", out var id) && id.ValueKind == System.Text.Json.JsonValueKind.String
+                   && id.GetString() is { Length: > 0 } value && value.All(char.IsAsciiLetterOrDigit)
+                ? value
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
         }
     }
 
@@ -205,6 +228,8 @@ public static class N8nImportExtensions
                 var commands = new List<string> { "set -e" };
                 if (resource.ImportWorkflowsPath is not null)
                     commands.Add($"echo '[n8n-import] importing workflows...' && n8n import:workflow --separate --input={WorkflowsMountTarget}");
+                foreach (var id in resource.ActiveWorkflowIds)
+                    commands.Add($"echo '[n8n-import] publishing workflow {id}...' && n8n publish:workflow --id={id}");
                 if (resource.ImportCredentialsPath is not null)
                     commands.Add($"echo '[n8n-import] importing credentials...' && n8n import:credentials --separate --input={CredentialsMountTarget}");
                 commands.Add("echo '[n8n-import] done'");

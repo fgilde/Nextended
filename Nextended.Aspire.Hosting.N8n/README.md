@@ -29,7 +29,7 @@ optional queue mode (Redis + workers), and 1:1 deployment to Azure Container App
 - [Quick Start](#quick-start)
 - [Database Backend](#database-backend)
 - [Queue Mode (Redis + Workers)](#queue-mode-redis--workers)
-- [Security](#security)
+- [Security](#security) (owner, one sign-in behind a proxy, managed credentials)
 - [Public URLs & Timezone](#public-urls--timezone)
 - [Importing Workflows & Credentials](#importing-workflows--credentials)
 - [Accessing Resources](#accessing-resources)
@@ -83,6 +83,15 @@ var n8n2 = builder.AddN8n("n8n2")
 
 With `WithDatabase(...)` the auto-created PostgreSQL container is removed automatically. Both
 variants deploy like everything else — the manifest references your server resource.
+
+### Keep the data directory in a volume
+
+Locally n8n's data directory (`/home/node/.n8n`) is a bind mount next to the app host
+(`../infra/n8n/{name}/data`). `WithDataVolume()` puts it in a named volume instead:
+
+```csharp
+var n8n = builder.AddN8n("n8n").WithDataVolume("myapp-n8n-data");
+```
 
 ### Use the bundled SQLite database
 
@@ -141,16 +150,77 @@ var n8n = builder.AddN8n("n8n")
 
 ### Seeding the owner account
 
-Modern n8n shows an interactive "set up owner" screen on first launch. `WithOwner` skips it by
-creating the owner account automatically once the instance is healthy (run mode only) — so login
-and the REST/public API work immediately, e.g. in integration tests:
+Modern n8n shows an interactive "set up owner" screen on first launch. `WithOwner` skips it: n8n sets the
+owner up from `N8N_INSTANCE_OWNER_*` on every start (`N8N_INSTANCE_OWNER_MANAGED_BY_ENV`), and the
+container hashes the password (bcrypt) before n8n starts. That works in publish mode as well, so a
+deployed n8n has its owner from the first start:
 
 ```csharp
 var n8n = builder.AddN8n("n8n")
     .WithOwner("admin@example.com", "Passw0rd!");   // min 8 chars, 1 number, 1 capital
+
+// deployments: values Aspire resolves, e.g. secret parameters
+var email = builder.AddParameter("n8n-owner-email");
+var password = builder.AddParameter("n8n-owner-password", secret: true);
+var deployed = builder.AddN8n("n8n2")
+    .WithOwner(ReferenceExpression.Create($"{email}"), ReferenceExpression.Create($"{password}"));
 ```
 
-Idempotent: when the instance already has an owner (persisted data), seeding is skipped.
+The password is managed by the app host: n8n locks "change password" for a managed owner, and the next
+start sets this one again. While running, the owner is also seeded through `POST /rest/owner/setup`
+for images older than the managed owner (a no-op when it exists).
+
+### One sign-in behind a proxy (`WithAutoLogin`)
+
+n8n's community edition has no OpenID Connect, SAML or LDAP and trusts no user headers. Behind an
+authenticating reverse proxy (oauth2-proxy, Authelia, Authentik, ...) `WithAutoLogin` signs every browser
+the proxy lets through in as the owner, so people sign in once, at the proxy:
+
+```csharp
+var proxy = builder.AddContainer("n8n-signin", "oauth2-proxy/oauth2-proxy", "v7.8.1")
+    .WithImageRegistry("quay.io")
+    .WithHttpEndpoint(targetPort: 4180, name: "http")
+    .WithEnvironment("OAUTH2_PROXY_UPSTREAMS", n8n.GetHttpEndpoint())
+    // webhooks, forms and the MCP trigger are called without a browser session
+    .WithEnvironment("OAUTH2_PROXY_SKIP_AUTH_ROUTES", string.Join(',', N8nAutoLoginExtensions.ExternalPathPatterns));
+    // ... provider, client, cookie settings of your sign-in
+
+n8n.WithOwner(email, password)
+    .WithAutoLogin(
+        verifyUrl: ReferenceExpression.Create($"{proxy.GetEndpoint("http")}/oauth2/auth"),
+        signOutUrl: ReferenceExpression.Create($"https://n8n.example.com/oauth2/sign_out"));
+```
+
+How it works: an n8n external hook (`EXTERNAL_HOOK_FILES`, shipped through the start command, no image of
+your own) answers the editor's `GET /rest/login` when the browser has no n8n session. It asks `verifyUrl`
+with the browser's cookies; on 2xx it signs in through n8n's own `POST /rest/login` with the browser's
+`browser-id` header (n8n binds its session token to it) and hands the browser n8n's `n8n-auth` cookie.
+Without a session of the proxy nobody is signed in, so reaching n8n's port directly gives no access.
+n8n's "Sign out" ends in a page load of `/signin`; a vouched browser goes to `signOutUrl` instead of being
+signed in again at once. `signOutUrl` also takes a `Func<string>` for addresses known only when the
+container starts (allocated endpoints of a local run).
+
+Everyone the proxy lets in works as the owner: decide in the proxy who may (roles, groups, domains).
+
+### Managed credentials (`WithCredential`)
+
+Credentials whose values the app host knows — secrets, addresses of other resources — are written into
+n8n before every start (`n8n import:credentials` by id, so workflows keep using them), in run and publish
+mode:
+
+```csharp
+var ollama = builder.AddOllama("ollama");
+var apiKey = builder.AddParameter("app-api-key", secret: true);
+
+n8n.WithCredential("ollama0000000001", "Ollama", "ollamaApi",
+        new Dictionary<string, object> { ["baseUrl"] = ReferenceExpression.Create($"{ollama.GetEndpoint("http")}") })
+    .WithCredential("appapi0000000001", "App API", "httpHeaderAuth",
+        new Dictionary<string, object> { ["name"] = "X-Api-Key", ["value"] = ReferenceExpression.Create($"{apiKey}") });
+```
+
+Values are strings or anything Aspire resolves (parameters, endpoint references, expressions). Changes made
+in n8n's editor are replaced on the next start. The `N8N_ASPIRE_*` variables that carry the secrets are
+removed before n8n starts, so `$env` in workflows does not show them.
 
 ### A note on `WithBasicAuth`
 
@@ -205,8 +275,13 @@ var n8n = builder.AddN8n("n8n")
     .WithImportCredentials(Path.Combine(builder.AppHostDirectory, "credentials"));
 ```
 
+n8n's import leaves every workflow unpublished; workflows exported with `"active": true` are published
+right after it (`n8n publish:workflow`), so their production webhooks answer. The import runs on every
+start and replaces the workflows by id: change a copy, not the seeded workflow.
+
 > Seeding uses local bind mounts and is skipped in publish mode. `WithImportWorkflows(dir)` remains
-> available as an alias for `WithWorkflowsFromDirectory(dir)`.
+> available as an alias for `WithWorkflowsFromDirectory(dir)`. For credentials with values only known at
+> runtime (and in deployments), use [`WithCredential`](#managed-credentials-withcredential).
 
 ---
 
@@ -308,7 +383,7 @@ own values, the encryption key (`{name}-encryption-key`) and the queue-mode Redi
 
 | Setting | Default |
 | --- | --- |
-| Image | `n8nio/n8n:1.110.1` |
+| Image | `n8nio/n8n:3.4.3` (pinned; the auto-login uses n8n's internal `/rest/login`) |
 | Editor / REST port | 5678 |
 | Database | dedicated PostgreSQL container |
 | Encryption key | insecure dev default locally; generated secret parameter in publish mode (override with `WithEncryptionKey`) |

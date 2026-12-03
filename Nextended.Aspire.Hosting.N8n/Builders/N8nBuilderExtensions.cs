@@ -15,7 +15,7 @@ public static class N8nBuilderExtensions
     internal static class Defaults
     {
         public const string Image = "n8nio/n8n";
-        public const string ImageTag = "1.110.1";
+        public const string ImageTag = "3.4.3";
         public const int ContainerPort = 5678;
         public const int HostPort = 5678;
         public const string DatabaseName = "n8n";
@@ -116,10 +116,16 @@ public static class N8nBuilderExtensions
         }
         else
         {
+            // created when the app host starts, and only while the bind mount is still there (WithDataVolume replaces it)
             var dataDir = Path.Combine(builder.AppHostDirectory, "..", "infra", "n8n", name, "data");
-            Directory.CreateDirectory(dataDir);
             resource.DataBindMountPath = dataDir;
             n8nBuilder.WithBindMount(dataDir, Defaults.DataMountTarget);
+            builder.Eventing.Subscribe<BeforeStartEvent>((_, _) =>
+            {
+                if (resource.Annotations.OfType<ContainerMountAnnotation>().Any(m => m.Source == dataDir))
+                    Directory.CreateDirectory(dataDir);
+                return Task.CompletedTask;
+            });
         }
 
         // --- Visual grouping ---------------------------------------------------------------
@@ -163,7 +169,6 @@ public static class N8nBuilderExtensions
         env["N8N_HIRING_BANNER_ENABLED"] = "false";
         env["N8N_PERSONALIZATION_ENABLED"] = "false";
         env["N8N_VERSION_NOTIFICATIONS_ENABLED"] = "false";
-        env["N8N_RUNNERS_ENABLED"] = "true";
         env["N8N_SECURE_COOKIE"] = isPublishMode ? "true" : "false";
 
         // Database
@@ -194,11 +199,11 @@ public static class N8nBuilderExtensions
             env["N8N_BASIC_AUTH_PASSWORD"] = resource.BasicAuthPassword ?? string.Empty;
         }
 
-        // Public URLs
+        // Public URLs (n8n 2.x and later read N8N_WEBHOOK_URL; WEBHOOK_URL is deprecated)
         if (!string.IsNullOrEmpty(resource.WebhookUrl))
-            env["WEBHOOK_URL"] = resource.WebhookUrl;
+            env["N8N_WEBHOOK_URL"] = resource.WebhookUrl;
         else if (isPublishMode)
-            env["WEBHOOK_URL"] = resource.HttpEndpoint.Property(EndpointProperty.Url);
+            env["N8N_WEBHOOK_URL"] = resource.HttpEndpoint.Property(EndpointProperty.Url);
 
         if (!string.IsNullOrEmpty(resource.EditorBaseUrl))
             env["N8N_EDITOR_BASE_URL"] = resource.EditorBaseUrl;

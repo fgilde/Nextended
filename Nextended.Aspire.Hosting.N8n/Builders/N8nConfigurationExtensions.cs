@@ -89,7 +89,7 @@ public static class N8nConfigurationExtensions
     }
 
     /// <summary>
-    /// Overrides the n8n container image tag (default: <c>1.110.1</c>).
+    /// Overrides the n8n container image tag (default: <c>3.4.3</c>).
     /// </summary>
     public static IResourceBuilder<N8nResource> WithImageTag(
         this IResourceBuilder<N8nResource> builder, string tag)
@@ -99,7 +99,7 @@ public static class N8nConfigurationExtensions
     }
 
     /// <summary>
-    /// Overrides the n8n container image and tag (default: <c>n8nio/n8n:1.110.1</c>).
+    /// Overrides the n8n container image and tag (default: <c>n8nio/n8n:3.4.3</c>).
     /// </summary>
     public static IResourceBuilder<N8nResource> WithImage(
         this IResourceBuilder<N8nResource> builder, string image, string tag)
@@ -122,6 +122,25 @@ public static class N8nConfigurationExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         builder.WithEnvironment(name, value);
         return builder;
+    }
+
+    /// <summary>
+    /// Keeps n8n's data directory (<c>/home/node/.n8n</c>: its settings, binary data and, with <c>WithSqlite()</c>, the database) in a named volume
+    /// instead of the local bind mount next to the app host (<c>../infra/n8n/{name}/data</c>). Publish mode uses a volume anyway; this names it.
+    /// </summary>
+    /// <param name="builder">The n8n resource builder.</param>
+    /// <param name="name">The volume name; default <c>{appHost}-{name}-data</c>.</param>
+    public static IResourceBuilder<N8nResource> WithDataVolume(
+        this IResourceBuilder<N8nResource> builder, string? name = null)
+    {
+        foreach (var mount in builder.Resource.Annotations.OfType<ContainerMountAnnotation>()
+                     .Where(m => m.Target == N8nBuilderExtensions.Defaults.DataMountTarget).ToList())
+        {
+            builder.Resource.Annotations.Remove(mount);
+        }
+
+        builder.Resource.DataBindMountPath = null;
+        return builder.WithVolume(name ?? VolumeNameGenerator.Generate(builder, "data"), N8nBuilderExtensions.Defaults.DataMountTarget);
     }
 
     /// <summary>

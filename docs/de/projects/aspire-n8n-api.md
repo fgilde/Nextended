@@ -16,6 +16,22 @@ Diese Seite wird von `tools/ApiRef` aus der kompilierten Assembly erzeugt — si
 
 ## Nextended.Aspire.Hosting.N8n.Builders
 
+### `N8nAutoLoginExtensions`
+
+`static class`
+
+One sign-in for n8n behind an authenticating reverse proxy. n8n's community edition has no OpenID Connect, SAML or LDAP and trusts no headers; with `WithAutoLogin` an n8n external hook signs every browser the proxy vouches for in as the owner, with the browser's own session.
+
+**Eigenschaften**
+
+- `ExternalPathPatterns : IReadOnlyList<string> { get; }`
+  <br>`ExternalPaths` as anchored regular expressions, the form of oauth2-proxy's skip-auth routes (comma separated in its variable).
+
+**Felder**
+
+- `ExternalPaths : IReadOnlyList<string>`
+  <br>The paths external systems call without a browser session: production, test and waiting webhooks, forms and the MCP server trigger. A proxy in front lets them through without its sign-in (oauth2-proxy: `OAUTH2_PROXY_SKIP_AUTH_ROUTES` with `ExternalPathPatterns`); workflows protect them themselves (webhook authentication, signatures).
+
 ### `N8nBuilderExtensions`
 
 `static class`
@@ -27,6 +43,12 @@ Provides the main extension method for adding n8n to an Aspire application.
 `static class`
 
 Provides fluent configuration extensions for an `N8nResource`.
+
+### `N8nCredentialExtensions`
+
+`static class`
+
+Credentials the app host manages: written into n8n on every start, in run and publish mode, with values only known then (secrets, addresses).
 
 ### `N8nDatabaseExtensions`
 

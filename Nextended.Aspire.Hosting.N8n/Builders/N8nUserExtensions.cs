@@ -15,14 +15,14 @@ namespace Nextended.Aspire.Hosting.N8n.Builders;
 public static class N8nUserExtensions
 {
     /// <summary>
-    /// Seeds the n8n <b>owner</b> account on first start by calling <c>POST /rest/owner/setup</c>
-    /// once the instance is up. No-op when the instance already has an owner (existing data),
-    /// so it is safe to keep this call across restarts. Local run mode only — in publish mode the
-    /// owner must be created through n8n's regular setup (the callback never runs there).
+    /// The n8n <b>owner</b> account, so a freshly started instance is immediately usable (login + REST/public API) without the interactive setup screen.
+    /// n8n sets the owner up from <c>N8N_INSTANCE_OWNER_*</c> on every start (<c>N8N_INSTANCE_OWNER_MANAGED_BY_ENV</c>, n8n 2.x and later): the container
+    /// hashes the password before n8n starts, so this works in publish mode as well. While running, the owner is also seeded through
+    /// <c>POST /rest/owner/setup</c> once the instance is up, for images older than the managed owner (a no-op when the owner exists).
     /// </summary>
     /// <remarks>
-    /// n8n password policy: at least 8 characters, one number, one capital letter — violations fail
-    /// the setup call (logged as warning, n8n keeps running with the interactive setup screen).
+    /// The password is managed here: n8n's own "change password" is locked for a managed owner, and the next start sets this one again.
+    /// n8n password policy for the setup call: at least 8 characters, one number, one capital letter.
     /// </remarks>
     /// <param name="builder">The n8n resource builder.</param>
     /// <param name="email">Login email of the owner account.</param>
@@ -39,12 +39,10 @@ public static class N8nUserExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
+        SetOwner(builder, email, password, firstName, lastName);
         var resource = builder.Resource;
         if (builder.ApplicationBuilder.ExecutionContext.IsPublishMode)
-        {
-            LogWarning($"n8n '{resource.Name}': WithOwner is a run-mode seeding feature and is skipped in publish mode.");
             return builder;
-        }
 
         if (resource.OwnerConfigured)
             return builder;
@@ -96,6 +94,34 @@ public static class N8nUserExtensions
         });
 
         LogInformation($"n8n '{resource.Name}': owner '{email}' will be seeded on startup.");
+        return builder;
+    }
+
+    /// <summary>
+    /// The owner account from values Aspire resolves, e.g. secret parameters of a deployment
+    /// (<c>ReferenceExpression.Create($"{passwordParameter}")</c>): n8n sets it up from <c>N8N_INSTANCE_OWNER_*</c> on every start, run and publish mode alike.
+    /// Keep the password stable; <see cref="WithAutoLogin(IResourceBuilder{N8nResource}, ReferenceExpression, ReferenceExpression?)"/> signs in with it.
+    /// </summary>
+    public static IResourceBuilder<N8nResource> WithOwner(
+        this IResourceBuilder<N8nResource> builder,
+        ReferenceExpression email,
+        ReferenceExpression password,
+        string firstName = "Admin",
+        string lastName = "Owner")
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(password);
+        return SetOwner(builder, email, password, firstName, lastName);
+    }
+
+    private static IResourceBuilder<N8nResource> SetOwner(IResourceBuilder<N8nResource> builder, object email, object password, string firstName, string lastName)
+    {
+        var resource = builder.Resource;
+        resource.OwnerEmail = email;
+        resource.OwnerPassword = password;
+        resource.OwnerFirstName = firstName;
+        resource.OwnerLastName = lastName;
+        N8nStartCommand.Ensure(builder);
         return builder;
     }
 }

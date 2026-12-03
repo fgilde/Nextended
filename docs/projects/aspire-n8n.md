@@ -73,7 +73,7 @@ var n8n = builder.AddN8n("n8n")
     .WithTimezone("Europe/Berlin")
     .WithWebhookUrl("https://n8n.example.com/")
     .WithEditorBaseUrl("https://n8n.example.com/")
-    .WithImageTag("1.110.1")
+    .WithImageTag("3.4.3")
     .WithEnvironmentVariable("N8N_LOG_LEVEL", "debug");
 ```
 
@@ -87,6 +87,10 @@ var n8n = builder.AddN8n("n8n")
 | `WithImage(image, tag)` / `WithImageTag(tag)` | Override the container image |
 | `WithHostPort(port)` | Fixed editor host port (local development) |
 | `WithEnvironmentVariable(name, value)` | Set any raw n8n env var |
+| `WithDataVolume(name?)` | Data directory in a named volume instead of the local bind mount |
+| `WithOwner(email, password)` | The owner, set up by n8n on every start (also in publish mode) |
+| `WithAutoLogin(verifyUrl, signOutUrl?)` | One sign-in behind an authenticating proxy (see below) |
+| `WithCredential(id, name, type, data)` | A credential written into n8n before every start |
 | `WithBasicAuth(user, pw)` | Legacy basic auth — only n8n < 1.0 (see note below) |
 
 Secrets (encryption key, Redis password) accept either a plain string (simple) or an
@@ -96,6 +100,47 @@ Everything has a sensible default, so the zero-config `AddN8n("n8n")` just works
 > **`WithBasicAuth`**: sets the legacy `N8N_BASIC_AUTH_*` variables and only affects n8n < 1.0.
 > The modern default image uses the built-in owner-account / user-management model (configured
 > interactively on first launch); those variables are ignored there.
+
+## Owner, one sign-in and managed credentials
+
+`WithOwner` hands the owner to n8n through `N8N_INSTANCE_OWNER_*` (`N8N_INSTANCE_OWNER_MANAGED_BY_ENV`); the
+container hashes the password before n8n starts, so a deployment has its owner from the first start.
+n8n's community edition has no OpenID Connect, SAML or LDAP: behind an authenticating reverse proxy
+`WithAutoLogin` signs every browser the proxy vouches for in as the owner, and `WithCredential` writes
+credentials with values only the app host knows (secrets, addresses) before every start.
+
+```csharp
+var email = builder.AddParameter("n8n-owner-email");
+var password = builder.AddParameter("n8n-owner-password", secret: true);
+var apiKey = builder.AddParameter("app-api-key", secret: true);
+
+var n8n = builder.AddN8n("n8n")
+    .WithDataVolume("n8n-data")
+    .WithOwner(ReferenceExpression.Create($"{email}"), ReferenceExpression.Create($"{password}"));
+
+var proxy = builder.AddContainer("n8n-signin", "oauth2-proxy/oauth2-proxy", "v7.8.1")
+    .WithImageRegistry("quay.io")
+    .WithHttpEndpoint(targetPort: 4180, name: "http")
+    .WithEnvironment("OAUTH2_PROXY_UPSTREAMS", n8n.GetHttpEndpoint())
+    // webhooks, forms and the MCP trigger are called without a browser session
+    .WithEnvironment("OAUTH2_PROXY_SKIP_AUTH_ROUTES", string.Join(',', N8nAutoLoginExtensions.ExternalPathPatterns));
+    // ... provider, client and cookie settings of your sign-in
+
+n8n.WithAutoLogin(
+        verifyUrl: ReferenceExpression.Create($"{proxy.GetEndpoint("http")}/oauth2/auth"),
+        signOutUrl: ReferenceExpression.Create($"https://n8n.example.com/oauth2/sign_out"))
+    .WithCredential("appapi0000000001", "App API", "httpHeaderAuth",
+        new Dictionary<string, object> { ["name"] = "X-Api-Key", ["value"] = ReferenceExpression.Create($"{apiKey}") });
+```
+
+The auto-login is an n8n external hook shipped through the container's start command (no image of your
+own, no bind mount). When the editor asks `GET /rest/login` without an n8n session, the hook asks
+`verifyUrl` (oauth2-proxy's `/oauth2/auth`, Authelia's or Authentik's forward-auth endpoint) with the
+browser's cookies; on 2xx it signs in through n8n's own `POST /rest/login` with the browser's
+`browser-id` (n8n binds the session to it). Without a session of the proxy nobody is signed in. n8n's
+"Sign out" ends in a page load of `/signin`, which sends a vouched browser to `signOutUrl` instead of an
+instant new sign-in. Everyone the proxy lets in works as the owner. The setup removes its `N8N_ASPIRE_*`
+variables before n8n starts, so `$env` does not show the owner's password or the credentials.
 
 ## Seeding Workflows & Credentials
 
@@ -118,7 +163,9 @@ var n8n = builder.AddN8n("n8n")
 | `WithImportCredentials(dir)` | credential JSON files in a directory |
 
 Each file/content must be a single-workflow export (as produced by `n8n export:workflow --separate`).
-Seeding uses local bind mounts and is skipped in publish mode.
+n8n's import leaves workflows unpublished; those exported with `"active": true` are published right
+after it, so their production webhooks answer. The import replaces seeded workflows by id on every start.
+Seeding uses local bind mounts and is skipped in publish mode; `WithCredential` works in both.
 
 ## Accessing Resources
 

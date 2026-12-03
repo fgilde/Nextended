@@ -77,7 +77,7 @@ public sealed class N8nResource : ContainerResource, IResourceWithConnectionStri
     public string Image { get; internal set; } = "n8nio/n8n";
 
     /// <summary>Gets the n8n container image tag.</summary>
-    public string ImageTag { get; internal set; } = "1.110.1";
+    public string ImageTag { get; internal set; } = "3.4.3";
 
     /// <summary>Gets the path of the bind mount used to persist the n8n data directory for local development.</summary>
     internal string? DataBindMountPath { get; set; }
@@ -152,4 +152,34 @@ public sealed class N8nResource : ContainerResource, IResourceWithConnectionStri
 
     /// <summary>True once <c>WithOwner</c> registered its seeding callback (guards double subscription).</summary>
     internal bool OwnerConfigured { get; set; }
+
+    // --- Start command (owner, auto-login, managed credentials; works in publish mode too) ---
+
+    /// <summary>The owner's email of <c>WithOwner</c> (string or value provider).</summary>
+    internal object? OwnerEmail { get; set; }
+
+    /// <summary>The owner's password of <c>WithOwner</c> (string or value provider); hashed in the container before n8n starts.</summary>
+    internal object? OwnerPassword { get; set; }
+
+    internal string OwnerFirstName { get; set; } = "Admin";
+
+    internal string OwnerLastName { get; set; } = "Owner";
+
+    /// <summary>The forward-auth endpoint of <c>WithAutoLogin</c>: a request with the browser's cookies answers 2xx when the browser is signed in.</summary>
+    internal object? AutoLoginVerifyUrl { get; set; }
+
+    /// <summary>Where n8n's "Sign out" leads a vouched browser (<c>WithAutoLogin</c>).</summary>
+    internal object? AutoLoginSignOutUrl { get; set; }
+
+    /// <summary>Credentials of <c>WithCredential</c>, imported before every start.</summary>
+    internal List<N8nCredential> Credentials { get; } = [];
+
+    /// <summary>True once the start command (<c>/bin/sh -c</c> with the setup script) replaced the image's entrypoint.</summary>
+    internal bool StartCommandConfigured { get; set; }
+
+    /// <summary>The ids of seeded workflows whose JSON says <c>"active": true</c>: published after the import, which leaves every workflow unpublished.</summary>
+    internal List<string> ActiveWorkflowIds { get; } = [];
 }
+
+/// <summary>A credential n8n gets on every start: <see cref="Data"/> values are strings or values Aspire resolves (parameters, endpoints, expressions).</summary>
+internal sealed record N8nCredential(string Id, string Name, string Type, IReadOnlyDictionary<string, object> Data);

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Shared.props" />
 
   <PropertyGroup>
@@ -20,6 +20,15 @@
     <PackageReference Include="Aspire.Hosting.Azure.AppContainers" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
     <PackageReference Include="Aspire.Hosting.Docker" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nextended.Aspire.Hosting.N8n.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the setup script and the auto-login hook, passed to the container as variables (base64) by the start command -->
+    <EmbeddedResource Include="Content\**\*" LogicalName="N8n/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
