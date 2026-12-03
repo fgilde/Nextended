@@ -490,6 +490,29 @@
         "en": "Database tools for an Aspire app host. The first: fill a database resource from a database that already exists — schema and data — from another resource in the stack or from a server it does not model. PostgreSQL, SQL Server, MySQL/MariaDB, MongoDB and Redis, each through its own engine's dump and restore tools.",
         "de": "Datenbank-Werkzeuge für einen Aspire-App-Host. Das erste: eine Datenbank-Ressource aus einer bestehenden Datenbank füllen — Schema und Daten —, aus einer anderen Ressource des Stacks oder von einem Server, den er nicht modelliert. PostgreSQL, SQL Server, MySQL/MariaDB, MongoDB und Redis, jeweils mit den Dump- und Restore-Werkzeugen der eigenen Engine."
       }
+    },
+    {
+      "id": "aspire-midway",
+      "name": "Nextended.Aspire.Hosting.Midway",
+      "category": "aspire",
+      "slug": "aspire-midway",
+      "platform": "Cross-platform",
+      "frameworks": [
+        "net10.0"
+      ],
+      "dependencies": [
+        "Aspire.Hosting.AppHost",
+        "Midway.Client"
+      ],
+      "sample": "Tests/TestProjects/Midway.AppHost",
+      "summary": {
+        "en": "Midway — a debugging proxy that records every request between your services and pauses, edits, mocks, delays or fails them by rules — between the services of your stack with one call per reference, per target or for everything, plus external APIs, outbound traffic, webhooks, optional login and a test client.",
+        "de": "Midway — ein Debugging-Proxy, der jeden Request zwischen Ihren Diensten aufzeichnet und per Regel anhält, ändert, mockt, verzögert oder fehlschlagen lässt — zwischen den Diensten Ihres Stacks, mit einem Aufruf pro Referenz, pro Ziel oder für alles, dazu externe APIs, ausgehender Verkehr, Webhooks, optionale Anmeldung und ein Test-Client."
+      },
+      "product": {
+        "name": "Midway",
+        "site": "https://fgilde.github.io/Midway/"
+      }
     }
   ]
 }

@@ -152,7 +152,7 @@ is described by hand.
 
 ## The Nextended family
 
-The other 19 packages in the suite:
+The other 20 packages in the suite:
 
 **Core libraries**
 
@@ -191,6 +191,7 @@ The other 19 packages in the suite:
 - [Nextended.Aspire.Hosting.LocalAI](https://github.com/fgilde/Nextended/blob/main/Nextended.Aspire.Hosting.LocalAI/README.md) — Self-hosted, OpenAI-compatible multimodal AI — image generation, text-to-speech, speech-to-text and video — with gallery model management, GPU support and Open WebUI.
 - [Nextended.Aspire.Hosting.Php](https://github.com/fgilde/Nextended/blob/main/Nextended.Aspire.Hosting.Php/README.md) — Run PHP endpoints inside your Aspire stack — a docroot folder or a single router script served by PHP's built-in web server, with php.ini settings as fluent options.
 - **Nextended.Aspire.Hosting.DbTools** — Database tools for an Aspire app host. The first: fill a database resource from a database that already exists — schema and data — from another resource in the stack or from a server it does not model. PostgreSQL, SQL Server, MySQL/MariaDB, MongoDB and Redis, each through its own engine's dump and restore tools. _(this package)_
+- [Nextended.Aspire.Hosting.Midway](https://github.com/fgilde/Nextended/blob/main/Nextended.Aspire.Hosting.Midway/README.md) — Midway — a debugging proxy that records every request between your services and pauses, edits, mocks, delays or fails them by rules — between the services of your stack with one call per reference, per target or for everything, plus external APIs, outbound traffic, webhooks, optional login and a test client.
 
 ## Links
 
