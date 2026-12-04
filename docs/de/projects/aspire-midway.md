@@ -181,7 +181,7 @@ Um eine Änderung an Midway selbst laufen zu lassen, das Image aus einem Checkou
 builder.AddMidway().WithDockerfile(@"..\..\Midway");
 ```
 
-`AddMidway(image: ..., tag: ...)` nimmt eine andere Registry oder Version. Der Standard-Tag ist das Midway-Release, mit dem dieses Paket getestet ist (`v0.1.3`), damit sich ein Deployment nicht mit jedem Push auf Midway ändert; `tag: "latest"` folgt Midways main-Branch und wird bei jedem Start neu geladen.
+`AddMidway(image: ..., tag: ...)` nimmt eine andere Registry oder Version. Der Standard-Tag ist das Midway-Release, mit dem dieses Paket getestet ist (`v0.1.4`), damit sich ein Deployment nicht mit jedem Push auf Midway ändert; `tag: "latest"` folgt Midways main-Branch und wird bei jedem Start neu geladen.
 
 ## Vollständige Referenz
 

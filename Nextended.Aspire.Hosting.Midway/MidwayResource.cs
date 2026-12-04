@@ -16,7 +16,7 @@ public sealed class MidwayResource(string name) : ContainerResource(name)
 
     /// <summary>Default image tag: the release this package is built and tested against (published from Midway's <c>v*</c> tags), so a
     /// deployment does not change with every push to Midway's main branch. <c>AddMidway(tag: "latest")</c> takes the newest build.</summary>
-    public const string DefaultTag = "v0.1.3";
+    public const string DefaultTag = "v0.1.4";
 
     /// <summary>Port the UI and API listen on inside the container.</summary>
     public const int DefaultTargetPort = 8080;

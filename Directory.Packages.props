@@ -32,7 +32,7 @@
     <PackageVersion Include="Aspire.Hosting.Redis" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="$(AspireVersion)" />
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="17.0.0-beta.1078" />
-    <PackageVersion Include="MidwayProxy.Client" Version="0.1.3" />
+    <PackageVersion Include="MidwayProxy.Client" Version="0.1.4" />
   </ItemGroup>
 
   <!--
