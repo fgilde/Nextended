@@ -303,6 +303,27 @@ public class N8nTests
         Assert.True(script.IndexOf("import:workflow", StringComparison.Ordinal) < script.IndexOf("publish:workflow", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task On_a_new_database_the_managed_credentials_are_imported_before_a_workflow_is_published()
+    {
+        var n8n = RunBuilder().AddN8n("n8n")
+            .WithCredential("api0000000000001", "App API", "httpHeaderAuth", new Dictionary<string, object> { ["name"] = "X-Api-Key", ["value"] = "secret" })
+            .WithWorkflowContents("""{ "id": "flow0000000001", "name": "On", "active": true, "nodes": [], "connections": {} }""");
+
+        var import = Assert.Single(n8n.ApplicationBuilder.Resources, r => r.Name == "n8n-import");
+        var script = (await ArgsOf(import))[1];
+        // publishing checks the credentials the workflow uses: without them n8n refused it and the instance, waiting for the import, never started
+        var credentials = script.IndexOf("node /tmp/n8n-aspire-setup.js", StringComparison.Ordinal);
+        Assert.True(script.IndexOf("import:workflow", StringComparison.Ordinal) < credentials);
+        Assert.True(credentials < script.IndexOf("publish:workflow", StringComparison.Ordinal));
+        var env = await EnvOf(import, publishing: false);
+        Assert.Contains("api0000000000001", env["N8N_ASPIRE_CREDENTIALS"]);
+        Assert.True(env.ContainsKey("N8N_ASPIRE_SETUP"));
+        // the import container sets up nothing else: no owner, no auto-login hook
+        Assert.False(env.ContainsKey("N8N_ASPIRE_OWNER_PASSWORD"));
+        Assert.False(env.ContainsKey("N8N_ASPIRE_HOOK"));
+    }
+
     [Theory]
     [InlineData("""{ "id": "abc123", "active": true }""", "abc123")]
     [InlineData("""{ "id": "abc123", "active": false }""", null)]

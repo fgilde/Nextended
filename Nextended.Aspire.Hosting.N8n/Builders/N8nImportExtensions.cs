@@ -222,12 +222,23 @@ public static class N8nImportExtensions
 
         var importContainer = app.AddContainer($"{resource.Name}-import", resource.Image, resource.ImageTag)
             .WithEnvironment(ctx => N8nBuilderExtensions.ApplyEnvironment(ctx, resource, isPublishMode: false))
+            .WithEnvironment(ctx =>
+            {
+                if (resource.Credentials.Count > 0)
+                {
+                    N8nStartCommand.ApplySetup(ctx.EnvironmentVariables, resource);
+                    N8nStartCommand.ApplyCredentials(ctx.EnvironmentVariables, resource);
+                }
+            })
             .WithEntrypoint("/bin/sh")
             .WithArgs(ctx =>
             {
                 var commands = new List<string> { "set -e" };
                 if (resource.ImportWorkflowsPath is not null)
                     commands.Add($"echo '[n8n-import] importing workflows...' && n8n import:workflow --separate --input={WorkflowsMountTarget}");
+                // publishing checks the workflow's credentials: on a new database the managed ones exist only once imported (the instance imports them again)
+                if (resource.Credentials.Count > 0 && resource.ActiveWorkflowIds.Count > 0)
+                    commands.Add($"echo '[n8n-import] importing the managed credentials...' && {N8nStartCommand.Setup}");
                 // 2.x publishes a version (publish:workflow); 1.x activates (update:workflow, gone in 2.x)
                 foreach (var id in resource.ActiveWorkflowIds)
                     commands.Add(resource.ImageMajorVersion < 2

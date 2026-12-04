@@ -27,8 +27,10 @@ internal static class N8nStartCommand
     /// </summary>
     internal const string VerifiedImageTag = "3.4.3";
 
-    internal const string Script =
-        $"printenv {SetupVariable} | base64 -d > /tmp/n8n-aspire-setup.js && node /tmp/n8n-aspire-setup.js && . /tmp/n8n-aspire/env && exec tini -- /docker-entrypoint.sh";
+    /// <summary>Writes the setup script and runs it: database role, owner, auto-login, managed credentials, secrets as files.</summary>
+    internal const string Setup = $"printenv {SetupVariable} | base64 -d > /tmp/n8n-aspire-setup.js && node /tmp/n8n-aspire-setup.js";
+
+    internal const string Script = $"{Setup} && . /tmp/n8n-aspire/env && exec tini -- /docker-entrypoint.sh";
 
     internal static void Ensure(IResourceBuilder<N8nResource> builder)
     {
@@ -50,9 +52,7 @@ internal static class N8nStartCommand
     private static void Apply(EnvironmentCallbackContext context, N8nResource resource)
     {
         var env = context.EnvironmentVariables;
-        env[SetupVariable] = Base64("setup.js");
-        // named in the setup's messages when n8n's modules moved
-        env["N8N_ASPIRE_IMAGE"] = $"{resource.Image}:{resource.ImageTag}";
+        ApplySetup(env, resource);
         if (resource.DatabaseRole is { } role && !resource.UsesSqlite)
         {
             env["N8N_ASPIRE_DB_ROLE"] = role;
@@ -76,6 +76,23 @@ internal static class N8nStartCommand
                 env[SignOutUrlVariable] = signOutUrl;
         }
 
+        ApplyCredentials(env, resource);
+    }
+
+    /// <summary>The setup script alone; what it does follows from the other variables.</summary>
+    internal static void ApplySetup(Dictionary<string, object> env, N8nResource resource)
+    {
+        env[SetupVariable] = Base64("setup.js");
+        // named in the setup's messages when n8n's modules moved
+        env["N8N_ASPIRE_IMAGE"] = $"{resource.Image}:{resource.ImageTag}";
+    }
+
+    /// <summary>
+    /// The managed credentials for the setup script. The import container gets them too: publishing a workflow checks its credentials, which on a
+    /// new database exist only once they are imported.
+    /// </summary>
+    internal static void ApplyCredentials(Dictionary<string, object> env, N8nResource resource)
+    {
         if (resource.Credentials.Count > 0)
         {
             var credentials = new JsonArray();
