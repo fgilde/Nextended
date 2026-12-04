@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  A suite of 20 .NET libraries: extension methods, custom types, caching, EF Core,
+  A suite of 21 .NET libraries: extension methods, custom types, caching, EF Core,
   ASP.NET Core response filtering, source generation and .NET Aspire hosting integrations.
 </p>
 
@@ -89,6 +89,7 @@
 | **[Nextended.Aspire.Hosting.LocalAI](Nextended.Aspire.Hosting.LocalAI/README.md)** | Self-hosted, OpenAI-compatible multimodal AI — image generation, text-to-speech, speech-to-text and video — with gallery model management, GPU support and Open WebUI. | [![NuGet](https://img.shields.io/nuget/v/Nextended.Aspire.Hosting.LocalAI.svg)](https://www.nuget.org/packages/Nextended.Aspire.Hosting.LocalAI/) | [Docs](https://fgilde.github.io/Nextended/projects/aspire-localai) · [Sample](https://github.com/fgilde/Nextended/tree/main/Tests/TestProjects/AiStack.AppHost) |
 | **[Nextended.Aspire.Hosting.Php](Nextended.Aspire.Hosting.Php/README.md)** | Run PHP endpoints inside your Aspire stack — a docroot folder or a single router script served by PHP's built-in web server, with php.ini settings as fluent options. | [![NuGet](https://img.shields.io/nuget/v/Nextended.Aspire.Hosting.Php.svg)](https://www.nuget.org/packages/Nextended.Aspire.Hosting.Php/) | [Docs](https://fgilde.github.io/Nextended/projects/aspire-php) · [Sample](https://github.com/fgilde/Nextended/tree/main/Tests/TestProjects/Php.AppHost) |
 | **[Nextended.Aspire.Hosting.DbTools](Nextended.Aspire.Hosting.DbTools/README.md)** | Database tools for an Aspire app host. The first: fill a database resource from a database that already exists — schema and data — from another resource in the stack or from a server it does not model. PostgreSQL, SQL Server, MySQL/MariaDB, MongoDB and Redis, each through its own engine's dump and restore tools. | [![NuGet](https://img.shields.io/nuget/v/Nextended.Aspire.Hosting.DbTools.svg)](https://www.nuget.org/packages/Nextended.Aspire.Hosting.DbTools/) | [Docs](https://fgilde.github.io/Nextended/projects/aspire-dbtools) · [Sample](https://github.com/fgilde/Nextended/tree/main/Tests/TestProjects/DbTools.AppHost) |
+| **[Nextended.Aspire.Hosting.Midway](Nextended.Aspire.Hosting.Midway/README.md)** | Midway — a debugging proxy that records every request between your services and pauses, edits, mocks, delays or fails them by rules — between the services of your stack with one call per reference, per target or for everything, plus external APIs, outbound traffic, webhooks, optional login and a test client. | [![NuGet](https://img.shields.io/nuget/v/Nextended.Aspire.Hosting.Midway.svg)](https://www.nuget.org/packages/Nextended.Aspire.Hosting.Midway/) | [Docs](https://fgilde.github.io/Nextended/projects/aspire-midway) · [Sample](https://github.com/fgilde/Nextended/tree/main/Tests/TestProjects/Midway.AppHost) |
 <!-- NEXTENDED:PACKAGES:END -->
 
 ## Quick start
