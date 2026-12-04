@@ -5,6 +5,8 @@
 //   through n8n's own POST /rest/login with the browser's browser-id header (n8n binds its session token to it) and answers with that response, so the
 //   browser gets n8n's session cookie and the editor its user.
 // - GET /signin as a page load is where n8n's sign-out ends (window.location); a vouched browser goes to the sign-out URL instead of an instant new sign-in.
+// - A proxy that sends n8n its own host name (oauth2-proxy without pass-host-header) leaves n8n comparing the browser's Origin with that name: the
+//   websocket of the editor would be refused ("Invalid origin"). Without forwarded headers the hook names the public address (N8N_EDITOR_BASE_URL).
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -83,6 +85,16 @@ async function signIn(settings, req, res) {
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
+function forwardPublicHost(settings, req) {
+  if (!settings.publicUrl || req.headers['x-forwarded-host'] || req.headers.forwarded) {
+    return;
+  }
+
+  const url = new URL(settings.publicUrl);
+  req.headers['x-forwarded-host'] = url.host;
+  req.headers['x-forwarded-proto'] = url.protocol.replace(':', '');
+}
+
 async function route(settings, req, res) {
   if (req.method !== 'GET' || req.headers[internalHeader] === internalMark) {
     return false;
@@ -121,6 +133,10 @@ module.exports = {
         const app = server.app;
         const handle = app.handle;
         app.handle = function (req, res, next) {
+          if (req.headers[internalHeader] !== internalMark) {
+            forwardPublicHost(settings, req);
+          }
+
           route(settings, req, res).then(
             (done) => done || handle.call(app, req, res, next),
             (error) => {

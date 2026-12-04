@@ -36,6 +36,7 @@ const env = {
   N8N_ASPIRE_LOGIN_SIGNOUT_URL: 'https://auth/connect/endsession',
   EXTERNAL_HOOK_FILES: '/own/hooks.js',
   N8N_PORT: '5678',
+  N8N_EDITOR_BASE_URL: 'https://n8n.example.com',
   N8N_ASPIRE_CREDENTIALS: JSON.stringify([
     { id: 'api0000000000001', name: 'App API', type: 'httpHeaderAuth', data: { name: 'X-Api-Key', value: { env: 'N8N_ASPIRE_CREDENTIALS_0_1' } } },
   ]),
@@ -64,6 +65,7 @@ assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'auto-login.jso
   email: 'owner@example.com',
   password: "Pa'ss1word",
   port: 5678,
+  publicUrl: 'https://n8n.example.com',
 });
 
 // credentials imported with the values of their variables, the files removed afterwards

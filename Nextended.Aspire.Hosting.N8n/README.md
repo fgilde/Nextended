@@ -200,6 +200,11 @@ n8n's "Sign out" ends in a page load of `/signin`; a vouched browser goes to `si
 signed in again at once. `signOutUrl` also takes a `Func<string>` for addresses known only when the
 container starts (allocated endpoints of a local run).
 
+A proxy that sends n8n its own host name (oauth2-proxy without `--pass-host-header`, needed on Azure
+Container Apps) would make n8n refuse the editor's websocket ("Invalid origin"): without forwarded
+headers the hook names the public address of `N8N_EDITOR_BASE_URL` as `X-Forwarded-Host`, so set it
+(and `N8N_PROXY_HOPS=1`).
+
 Everyone the proxy lets in works as the owner: decide in the proxy who may (roles, groups, domains).
 
 ### Managed credentials (`WithCredential`)

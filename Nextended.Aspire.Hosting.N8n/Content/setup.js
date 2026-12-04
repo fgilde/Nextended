@@ -32,6 +32,7 @@ if (env.N8N_ASPIRE_HOOK) {
     email: env.N8N_INSTANCE_OWNER_EMAIL,
     password: env.N8N_ASPIRE_OWNER_PASSWORD,
     port: Number(env.N8N_PORT || 5678),
+    publicUrl: env.N8N_EDITOR_BASE_URL || null,
   }), { mode: 0o600 });
   const separator = env.EXTERNAL_HOOK_FILES_SEPARATOR || ':';
   lines.push(`export EXTERNAL_HOOK_FILES=${quote([env.EXTERNAL_HOOK_FILES, hook].filter(Boolean).join(separator))}`);

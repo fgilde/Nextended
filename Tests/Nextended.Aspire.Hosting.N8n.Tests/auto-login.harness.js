@@ -49,6 +49,12 @@ async function main() {
       return;
     }
 
+    if (url === '/rest/push') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ host: req.headers['x-forwarded-host'] || null, proto: req.headers['x-forwarded-proto'] || null }));
+      return;
+    }
+
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end(`n8n ${req.method} ${url}`);
   };
@@ -61,6 +67,7 @@ async function main() {
     email: 'owner@example.com',
     password: 'Secret123',
     port: n8n.address().port,
+    publicUrl: 'https://n8n.example.com',
   }));
   process.env.N8N_ASPIRE_LOGIN_SETTINGS = settings;
   const hook = require(path.resolve(process.argv[2]));
@@ -108,6 +115,12 @@ async function main() {
   assert.strictEqual(await response.text(), 'n8n GET /webhook/abc');
   response = await fetch(base + '/rest/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ emailOrLdapLoginId: 'x', password: 'y' }) });
   assert.strictEqual(response.status, 401);
+
+  // n8n compares the editor's Origin with the forwarded host: without one from the proxy it is the public address, one sent along stays
+  response = await get('/rest/push?pushRef=x');
+  assert.deepStrictEqual(await response.json(), { host: 'n8n.example.com', proto: 'https' });
+  response = await get('/rest/push?pushRef=x', { 'x-forwarded-host': 'proxy.example.com', 'x-forwarded-proto': 'http' });
+  assert.deepStrictEqual(await response.json(), { host: 'proxy.example.com', proto: 'http' });
 
   // a forward-auth endpoint that does not answer vouches for nobody
   proxy.close();
