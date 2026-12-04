@@ -234,13 +234,13 @@ Publishing (`aspire publish`, Azure Container Apps, Docker Compose, Kubernetes) 
 
 ## Building the image locally
 
-To run a change of Midway itself, build the image from a checkout of the Midway repository — Aspire's own `WithDockerfile` works on the Midway builder (the "always pull" policy is dropped for a local build):
+To run a change of Midway itself, build the image from a checkout of the Midway repository — Aspire's own `WithDockerfile` works on the Midway builder (the "always pull" policy of `latest` is dropped for a local build):
 
 ```csharp
 builder.AddMidway().WithDockerfile(@"..\..\Midway");
 ```
 
-`AddMidway(image: ..., tag: ...)` points at another registry or version.
+`AddMidway(image: ..., tag: ...)` points at another registry or version. The default tag is the Midway release this package is tested with (`v0.1.0`), so a deployment does not change with every push to Midway; `tag: "latest"` follows Midway's main branch and is pulled on every start.
 
 ## Extension methods
 

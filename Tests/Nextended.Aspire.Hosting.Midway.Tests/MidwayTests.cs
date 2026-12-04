@@ -60,6 +60,15 @@ public class MidwayTests
         JsonSerializer.Deserialize<List<Rule>>(env["MIDWAY_RULES"]!, MidwayJson.Options)!;
 
     [Fact]
+    public void AddMidway_WithLatest_PullsOnEveryStart()
+    {
+        var midway = Builder().AddMidway(tag: "latest").Resource;
+
+        Assert.Equal("latest", Assert.Single(midway.Annotations.OfType<ContainerImageAnnotation>()).Tag);
+        Assert.Equal(ImagePullPolicy.Always, Assert.Single(midway.Annotations.OfType<ContainerImagePullPolicyAnnotation>()).ImagePullPolicy);
+    }
+
+    [Fact]
     public async Task AddMidway_CreatesContainer_WithImageEndpointVolumeAndTelemetry()
     {
         var midway = Builder().AddMidway().Resource;
@@ -67,7 +76,8 @@ public class MidwayTests
         Assert.Equal("midway", midway.Name);
         var image = Assert.Single(midway.Annotations.OfType<ContainerImageAnnotation>());
         Assert.Equal("ghcr.io/fgilde/midway", image.Image);
-        Assert.Equal("latest", image.Tag);
+        Assert.Equal("v0.1.0", image.Tag);
+        Assert.Empty(midway.Annotations.OfType<ContainerImagePullPolicyAnnotation>());
 
         var http = Assert.Single(midway.Annotations.OfType<EndpointAnnotation>());
         Assert.Equal(("http", 8080), (http.Name, http.TargetPort!.Value));

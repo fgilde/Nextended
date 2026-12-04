@@ -23,7 +23,7 @@ public static class MidwayBuilderExtensions
     /// <param name="name">Resource name (default <c>midway</c>). The attach-style calls share one instance per name.</param>
     /// <param name="port">Optional fixed host port for the UI (default: auto-assigned).</param>
     /// <param name="image">Override the container image (default <c>ghcr.io/fgilde/midway</c>).</param>
-    /// <param name="tag">Override the image tag (default <c>latest</c>).</param>
+    /// <param name="tag">Override the image tag (default <see cref="MidwayResource.DefaultTag"/>; <c>latest</c> is pulled on every start).</param>
     /// <remarks>
     /// To run a change of Midway itself, build the image from a checkout of the Midway repository:
     /// <c>builder.AddMidway().WithDockerfile(@"..\..\Midway")</c>.
@@ -41,9 +41,9 @@ public static class MidwayBuilderExtensions
         var resource = new MidwayResource(name) { Title = name };
         var pullAlways = new ContainerImagePullPolicyAnnotation { ImagePullPolicy = ImagePullPolicy.Always };
 
+        tag ??= MidwayResource.DefaultTag;
         var midway = builder.AddResource(resource)
-            .WithImage(image ?? MidwayResource.DefaultImage, tag ?? MidwayResource.DefaultTag)
-            .WithAnnotation(pullAlways)
+            .WithImage(image ?? MidwayResource.DefaultImage, tag)
             .WithHttpEndpoint(port: port, targetPort: MidwayResource.DefaultTargetPort, name: MidwayResource.HttpEndpointName)
             .WithUrlForEndpoint(MidwayResource.HttpEndpointName, url => url.DisplayText = "Midway")
             .WithEnvironment("ASPNETCORE_URLS", $"http://+:{MidwayResource.DefaultTargetPort.ToString(CultureInfo.InvariantCulture)}")
@@ -52,6 +52,10 @@ public static class MidwayBuilderExtensions
             .WithEnvironment(context => WriteEnvironment(resource, context))
             .WithHttpHealthCheck("/api/health", endpointName: MidwayResource.HttpEndpointName)
             .WithOtlpExporter();
+
+        // a moving tag is pulled again, a release tag stays as it is
+        if (tag == "latest")
+            midway.WithAnnotation(pullAlways);
 
         if (builder.ExecutionContext.IsRunMode)
         {
