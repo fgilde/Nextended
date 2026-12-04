@@ -65,12 +65,27 @@ async function validSession(settings, req) {
   return response.ok;
 }
 
+// n8n allows five sign-ins a minute per email (POST /rest/login, not configurable); every new browser session of every administrator is one, all as the
+// owner: a refused one waits for n8n's Retry-After and tries again instead of ending in n8n's sign-in form
+const loginAttempts = 4;
+const longestWait = 20000;
+
 async function signIn(settings, req, res) {
-  const response = await fetch(local(settings, '/rest/login'), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...browserHeaders(req) },
-    body: JSON.stringify({ emailOrLdapLoginId: settings.email, password: settings.password }),
-  });
+  let response;
+  for (let attempt = 1; ; attempt++) {
+    response = await fetch(local(settings, '/rest/login'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...browserHeaders(req) },
+      body: JSON.stringify({ emailOrLdapLoginId: settings.email, password: settings.password }),
+    });
+    if (response.status !== 429 || attempt >= loginAttempts) {
+      break;
+    }
+
+    const seconds = Number(response.headers.get('retry-after') || response.headers.get('ratelimit-reset') || 15);
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(seconds, 1) * 1000, settings.retryCap ?? longestWait)));
+  }
+
   if (!response.ok) {
     console.warn(`[auto-login] signing in as the owner failed with ${response.status}`);
   }

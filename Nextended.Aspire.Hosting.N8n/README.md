@@ -24,6 +24,18 @@ A first-class [.NET Aspire](https://learn.microsoft.com/dotnet/aspire/) integrat
 gives you a fully wired n8n instance with a PostgreSQL backend, sensible self-hosting defaults,
 optional queue mode (Redis + workers), and 1:1 deployment to Azure Container Apps via `azd up`.
 
+## Breaking changes in 10.1.73
+
+- **Default image `n8nio/n8n:1.110.1` -> `3.4.3`.** n8n migrates its database on the first start of a new major version, and the migration cannot be undone:
+  pin the old tag with `WithImageTag("1.110.1")` until you have a backup and want to move. On tags before 2.x the package keeps the old settings
+  (`WEBHOOK_URL`, `N8N_RUNNERS_ENABLED=true`, `update:workflow --active=true` after a workflow import).
+- **`WEBHOOK_URL` -> `N8N_WEBHOOK_URL`** on n8n 2.x and later (n8n deprecated the old name). `WithWebhookUrl` sets the right one for the image.
+- **`N8N_RUNNERS_ENABLED` is no longer set** on n8n 2.x and later (runners are always on there; n8n warns about the variable).
+- **`WithOwner` replaces the container's entrypoint** with the start command (`/bin/sh -c ... exec tini -- /docker-entrypoint.sh`) in run and publish mode,
+  so n8n can take the owner from `N8N_INSTANCE_OWNER_*` with a hashed password; arguments of your own on the main container are replaced. Old images ignore
+  those variables and keep the REST seeding of a local run.
+- **Seeded workflows exported as active are published** after the import (`publish:workflow`, `update:workflow` before 2.x).
+
 ## Table of Contents
 
 - [Quick Start](#quick-start)
@@ -83,6 +95,18 @@ var n8n2 = builder.AddN8n("n8n2")
 
 With `WithDatabase(...)` the auto-created PostgreSQL container is removed automatically. Both
 variants deploy like everything else — the manifest references your server resource.
+
+### A database role of its own (`WithDatabaseRole`)
+
+On a shared Postgres server n8n should not connect as the server's admin: `WithDatabaseRole(password)` lets the start command create a role `n8n`
+(or set its password) that owns n8n's database only, create the database when it is missing (Aspire creates none in publish mode) and hand it what an
+admin created there. The admin's credentials are removed before n8n starts.
+
+```csharp
+var pg = builder.AddPostgres("pg");
+var n8n = builder.AddN8n("n8n", externalDatabase: pg)
+    .WithDatabaseRole(builder.AddParameter("n8n-db-password", secret: true));
+```
 
 ### Keep the data directory in a volume
 
@@ -205,7 +229,14 @@ Container Apps) would make n8n refuse the editor's websocket ("Invalid origin"):
 headers the hook names the public address of `N8N_EDITOR_BASE_URL` as `X-Forwarded-Host`, so set it
 (and `N8N_PROXY_HOPS=1`).
 
-Everyone the proxy lets in works as the owner: decide in the proxy who may (roles, groups, domains).
+n8n allows five sign-ins a minute per email (`POST /rest/login`, not configurable) and every new browser session signs in as the owner: a refused
+sign-in waits for n8n's `Retry-After` and tries again (up to four times), so several administrators opening n8n at once wait a moment instead of
+seeing n8n's sign-in form.
+
+Form pages load one asset from n8n itself, `/static/og_image.png` (the link preview); it is in `ExternalPaths` like the form paths.
+
+Everyone the proxy lets in works as the owner: decide in the proxy who may (roles, groups, domains), and let the proxy re-check the session often
+(oauth2-proxy: `--cookie-refresh` with a refresh token), so someone who loses access loses n8n within minutes.
 
 ### Managed credentials (`WithCredential`)
 
@@ -224,8 +255,15 @@ n8n.WithCredential("ollama0000000001", "Ollama", "ollamaApi",
 ```
 
 Values are strings or anything Aspire resolves (parameters, endpoint references, expressions). Changes made
-in n8n's editor are replaced on the next start. The `N8N_ASPIRE_*` variables that carry the secrets are
-removed before n8n starts, so `$env` in workflows does not show them.
+in n8n's editor are replaced on the next start.
+
+### No secrets in `$env`
+
+Workflows can read the container's variables with `$env` once `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`. With the start command (`WithOwner`,
+`WithAutoLogin`, `WithCredential`, `WithDatabaseRole`) the setup writes `DB_POSTGRESDB_PASSWORD`, `N8N_ENCRYPTION_KEY`, `QUEUE_BULL_REDIS_PASSWORD`
+and the owner's password hash into files only the n8n user reads, hands n8n their `*_FILE` variables and unsets the values, and unsets every
+`N8N_ASPIRE_*` variable (owner password, credential values, the admin of the database server). n8n's file nodes are limited to `~/.n8n-files` and its
+Execute Command node is off by default, so workflows do not reach those files either.
 
 ### A note on `WithBasicAuth`
 

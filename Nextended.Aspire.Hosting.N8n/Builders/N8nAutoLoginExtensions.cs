@@ -11,12 +11,13 @@ namespace Nextended.Aspire.Hosting.N8n.Builders;
 public static class N8nAutoLoginExtensions
 {
     /// <summary>
-    /// The paths external systems call without a browser session: production, test and waiting webhooks, forms and the MCP server trigger. A proxy in front
+    /// The paths external systems call without a browser session: production, test and waiting webhooks, forms and the MCP server trigger, and the one asset a
+    /// form page of n8n 3.x serves itself (<c>/static/og_image.png</c>, its link preview; icon and fonts come from n8n.io and Google). A proxy in front
     /// lets them through without its sign-in (oauth2-proxy: <c>OAUTH2_PROXY_SKIP_AUTH_ROUTES</c> with <see cref="ExternalPathPatterns"/>); workflows protect
     /// them themselves (webhook authentication, signatures).
     /// </summary>
     public static readonly IReadOnlyList<string> ExternalPaths =
-        ["/webhook/", "/webhook-test/", "/webhook-waiting/", "/form/", "/form-test/", "/form-waiting/", "/mcp/", "/mcp-test/", "/healthz"];
+        ["/webhook/", "/webhook-test/", "/webhook-waiting/", "/form/", "/form-test/", "/form-waiting/", "/mcp/", "/mcp-test/", "/healthz", "/static/og_image.png"];
 
     /// <summary><see cref="ExternalPaths"/> as anchored regular expressions, the form of oauth2-proxy's skip-auth routes (comma separated in its variable).</summary>
     public static IReadOnlyList<string> ExternalPathPatterns => [.. ExternalPaths.Select(p => "^" + p)];

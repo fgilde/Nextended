@@ -30,7 +30,7 @@ One sign-in for n8n behind an authenticating reverse proxy. n8n's community edit
 **Felder**
 
 - `ExternalPaths : IReadOnlyList<string>`
-  <br>The paths external systems call without a browser session: production, test and waiting webhooks, forms and the MCP server trigger. A proxy in front lets them through without its sign-in (oauth2-proxy: `OAUTH2_PROXY_SKIP_AUTH_ROUTES` with `ExternalPathPatterns`); workflows protect them themselves (webhook authentication, signatures).
+  <br>The paths external systems call without a browser session: production, test and waiting webhooks, forms and the MCP server trigger, and the one asset a form page of n8n 3.x serves itself (`/static/og_image.png`, its link preview; icon and fonts come from n8n.io and Google). A proxy in front lets them through without its sign-in (oauth2-proxy: `OAUTH2_PROXY_SKIP_AUTH_ROUTES` with `ExternalPathPatterns`); workflows protect them themselves (webhook authentication, signatures).
 
 ### `N8nBuilderExtensions`
 

@@ -21,6 +21,12 @@ internal static class N8nStartCommand
     internal const string SignOutUrlVariable = "N8N_ASPIRE_LOGIN_SIGNOUT_URL";
     internal const string CredentialsVariable = "N8N_ASPIRE_CREDENTIALS";
 
+    /// <summary>
+    /// The image tag the setup script was checked against: n8n's modules (<c>bcryptjs</c>, <c>pg</c> under <c>/usr/local/lib/node_modules/n8n</c>), its
+    /// <c>/rest/login</c>, the browser-id binding, the external hook <c>n8n.ready</c>, the *_FILE variables and <c>tini</c>/<c>/docker-entrypoint.sh</c>.
+    /// </summary>
+    internal const string VerifiedImageTag = "3.4.3";
+
     internal const string Script =
         $"printenv {SetupVariable} | base64 -d > /tmp/n8n-aspire-setup.js && node /tmp/n8n-aspire-setup.js && . /tmp/n8n-aspire/env && exec tini -- /docker-entrypoint.sh";
 
@@ -45,6 +51,13 @@ internal static class N8nStartCommand
     {
         var env = context.EnvironmentVariables;
         env[SetupVariable] = Base64("setup.js");
+        // named in the setup's messages when n8n's modules moved
+        env["N8N_ASPIRE_IMAGE"] = $"{resource.Image}:{resource.ImageTag}";
+        if (resource.DatabaseRole is { } role && !resource.UsesSqlite)
+        {
+            env["N8N_ASPIRE_DB_ROLE"] = role;
+            env["N8N_ASPIRE_DB_ROLE_PASSWORD"] = resource.DatabaseRolePassword!;
+        }
 
         if (resource.OwnerEmail is { } email && resource.OwnerPassword is { } password)
         {

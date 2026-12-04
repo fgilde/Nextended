@@ -53,6 +53,31 @@ public static class N8nDatabaseExtensions
     }
 
     /// <summary>
+    /// n8n connects as a role of its own that owns its database only, instead of the server's admin (with a shared server the admin of every database there).
+    /// The start command creates the role (or sets its password), creates the database when it is missing (publish mode: Aspire creates no databases there)
+    /// and hands it what an admin created in it, with the server's admin credentials; those are removed before n8n starts, so no workflow sees them.
+    /// The workflow import of <c>WithWorkflows</c> still runs as the admin (its objects move to the role on the next start).
+    /// </summary>
+    /// <param name="builder">The n8n resource builder.</param>
+    /// <param name="password">The role's password (a secret parameter, stable).</param>
+    /// <param name="role">The role name. Default "n8n".</param>
+    public static IResourceBuilder<N8nResource> WithDatabaseRole(
+        this IResourceBuilder<N8nResource> builder,
+        IResourceBuilder<ParameterResource> password,
+        string role = N8nBuilderExtensions.Defaults.DatabaseName)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+        if (role.Length > 63 || !role.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_'))
+            throw new ArgumentException($"A role name is up to 63 lower case letters, digits and underscores — {role}", nameof(role));
+
+        builder.Resource.DatabaseRole = role;
+        builder.Resource.DatabaseRolePassword = password.Resource;
+        N8nStartCommand.Ensure(builder);
+        return builder;
+    }
+
+    /// <summary>
     /// Configures n8n to use the bundled SQLite database instead of PostgreSQL.
     /// The auto-created PostgreSQL container (if any) is removed. Data is persisted in the
     /// n8n data directory (bind mount locally, volume in publish mode).

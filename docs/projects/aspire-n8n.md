@@ -101,6 +101,18 @@ Everything has a sensible default, so the zero-config `AddN8n("n8n")` just works
 > The modern default image uses the built-in owner-account / user-management model (configured
 > interactively on first launch); those variables are ignored there.
 
+## Breaking changes in 10.1.73
+
+- **Default image `n8nio/n8n:1.110.1` -> `3.4.3`.** n8n migrates its database on the first start of a new major version, and the migration cannot be undone:
+  pin the old tag with `WithImageTag("1.110.1")` until you have a backup and want to move. On tags before 2.x the package keeps the old settings
+  (`WEBHOOK_URL`, `N8N_RUNNERS_ENABLED=true`, `update:workflow --active=true` after a workflow import).
+- **`WEBHOOK_URL` -> `N8N_WEBHOOK_URL`** on n8n 2.x and later (n8n deprecated the old name). `WithWebhookUrl` sets the right one for the image.
+- **`N8N_RUNNERS_ENABLED` is no longer set** on n8n 2.x and later (runners are always on there; n8n warns about the variable).
+- **`WithOwner` replaces the container's entrypoint** with the start command (`/bin/sh -c ... exec tini -- /docker-entrypoint.sh`) in run and publish mode,
+  so n8n can take the owner from `N8N_INSTANCE_OWNER_*` with a hashed password; arguments of your own on the main container are replaced. Old images ignore
+  those variables and keep the REST seeding of a local run.
+- **Seeded workflows exported as active are published** after the import (`publish:workflow`, `update:workflow` before 2.x).
+
 ## Owner, one sign-in and managed credentials
 
 `WithOwner` hands the owner to n8n through `N8N_INSTANCE_OWNER_*` (`N8N_INSTANCE_OWNER_MANAGED_BY_ENV`); the
@@ -140,7 +152,9 @@ browser's cookies; on 2xx it signs in through n8n's own `POST /rest/login` with 
 `browser-id` (n8n binds the session to it). Without a session of the proxy nobody is signed in. n8n's
 "Sign out" ends in a page load of `/signin`, which sends a vouched browser to `signOutUrl` instead of an
 instant new sign-in. Everyone the proxy lets in works as the owner. The setup removes its `N8N_ASPIRE_*`
-variables before n8n starts, so `$env` does not show the owner's password or the credentials.
+variables before n8n starts, and passes the database password, the encryption key, the Redis password and the owner's hash as files
+(`*_FILE`), so `$env` shows no secret. `WithDatabaseRole(password)` gives n8n a Postgres role that owns its database only, created by the start command
+with the server's admin, whose credentials are gone once n8n runs. A sign-in refused by n8n's limit of five a minute per email waits and tries again.
 
 ## Seeding Workflows & Credentials
 

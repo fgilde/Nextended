@@ -169,6 +169,9 @@ public static class N8nBuilderExtensions
         env["N8N_HIRING_BANNER_ENABLED"] = "false";
         env["N8N_PERSONALIZATION_ENABLED"] = "false";
         env["N8N_VERSION_NOTIFICATIONS_ENABLED"] = "false";
+        // n8n 1.x ran Code nodes in task runners only when asked; 2.x always does and warns about the variable
+        if (resource.ImageMajorVersion < 2)
+            env["N8N_RUNNERS_ENABLED"] = "true";
         env["N8N_SECURE_COOKIE"] = isPublishMode ? "true" : "false";
 
         // Database
@@ -200,10 +203,12 @@ public static class N8nBuilderExtensions
         }
 
         // Public URLs (n8n 2.x and later read N8N_WEBHOOK_URL; WEBHOOK_URL is deprecated)
+        // n8n 1.x reads WEBHOOK_URL only
+        var webhookVariable = resource.ImageMajorVersion < 2 ? "WEBHOOK_URL" : "N8N_WEBHOOK_URL";
         if (!string.IsNullOrEmpty(resource.WebhookUrl))
-            env["N8N_WEBHOOK_URL"] = resource.WebhookUrl;
+            env[webhookVariable] = resource.WebhookUrl;
         else if (isPublishMode)
-            env["N8N_WEBHOOK_URL"] = resource.HttpEndpoint.Property(EndpointProperty.Url);
+            env[webhookVariable] = resource.HttpEndpoint.Property(EndpointProperty.Url);
 
         if (!string.IsNullOrEmpty(resource.EditorBaseUrl))
             env["N8N_EDITOR_BASE_URL"] = resource.EditorBaseUrl;

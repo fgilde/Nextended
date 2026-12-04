@@ -171,6 +171,19 @@ public sealed class N8nResource : ContainerResource, IResourceWithConnectionStri
     /// <summary>Where n8n's "Sign out" leads a vouched browser (<c>WithAutoLogin</c>).</summary>
     internal object? AutoLoginSignOutUrl { get; set; }
 
+    /// <summary>The database role of <c>WithDatabaseRole</c>: n8n connects as it; the start command creates it with the server's admin credentials.</summary>
+    internal string? DatabaseRole { get; set; }
+
+    /// <summary>The password of <see cref="DatabaseRole"/>.</summary>
+    internal ParameterResource? DatabaseRolePassword { get; set; }
+
+    /// <summary>
+    /// The major version of <see cref="ImageTag"/> (<c>3</c> of <c>3.4.3</c>); tags without a leading number (<c>latest</c>, <c>stable</c>, <c>next</c>) count
+    /// as current. Settings that changed between n8n 1.x and 2.x follow it.
+    /// </summary>
+    internal int ImageMajorVersion =>
+        int.TryParse(new string(ImageTag.TakeWhile(char.IsAsciiDigit).ToArray()), out var major) ? major : int.MaxValue;
+
     /// <summary>Credentials of <c>WithCredential</c>, imported before every start.</summary>
     internal List<N8nCredential> Credentials { get; } = [];
 

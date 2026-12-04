@@ -30,6 +30,18 @@ Ebenso ausführlich und ebenfalls englisch ist das Paket-README:
 
 [📄 Nextended.Aspire.Hosting.N8n/README.md](https://github.com/fgilde/Nextended/blob/main/Nextended.Aspire.Hosting.N8n/README.md)
 
+## Breaking Changes in 10.1.73
+
+- **Standard-Image `n8nio/n8n:1.110.1` -> `3.4.3`.** n8n migriert seine Datenbank beim ersten Start einer neuen Hauptversion, und das lässt sich nicht
+  rückgängig machen: den alten Tag mit `WithImageTag("1.110.1")` festhalten, bis ein Backup da ist. Auf Tags vor 2.x behält das Paket die alten
+  Einstellungen (`WEBHOOK_URL`, `N8N_RUNNERS_ENABLED=true`, `update:workflow --active=true` nach einem Workflow-Import).
+- **`WEBHOOK_URL` -> `N8N_WEBHOOK_URL`** ab n8n 2.x (n8n hat den alten Namen abgekündigt). `WithWebhookUrl` setzt den passenden fürs Image.
+- **`N8N_RUNNERS_ENABLED` wird ab n8n 2.x nicht mehr gesetzt** (Runner sind dort immer an; n8n warnt bei der Variable).
+- **`WithOwner` ersetzt den Entrypoint des Containers** durch den Startbefehl (`/bin/sh -c ... exec tini -- /docker-entrypoint.sh`), im Run- und im
+  Publish-Modus, damit n8n den Besitzer aus `N8N_INSTANCE_OWNER_*` mit gehashtem Passwort übernimmt; eigene Argumente des Haupt-Containers werden ersetzt.
+  Alte Images ignorieren die Variablen und behalten das REST-Seeding eines lokalen Laufs.
+- **Importierte Workflows, die als aktiv exportiert wurden, werden veröffentlicht** (`publish:workflow`, vor 2.x `update:workflow`).
+
 ## Besitzer, eine Anmeldung und verwaltete Zugangsdaten
 
 `WithOwner` übergibt den Besitzer über `N8N_INSTANCE_OWNER_*` an n8n; der Container hasht das Passwort vor
@@ -54,7 +66,10 @@ Der Hook beantwortet `GET /rest/login` des Editors ohne n8n-Sitzung: er fragt `v
 `POST /rest/login` mit der `browser-id` des Browsers an. Ohne Sitzung des Proxys wird niemand angemeldet.
 „Abmelden“ in n8n führt zu `signOutUrl` statt zu einer sofortigen neuen Anmeldung. Webhooks, Formulare
 und der MCP-Trigger müssen am Proxy ohne Anmeldung durch (`N8nAutoLoginExtensions.ExternalPathPatterns`).
-Importierte Workflows mit `"active": true` werden nach dem Import veröffentlicht. Das Image ist auf
+Importierte Workflows mit `"active": true` werden nach dem Import veröffentlicht. Datenbankpasswort, Verschlüsselungsschlüssel, Redis-Passwort und
+Hash des Besitzers bekommt n8n als Dateien (`*_FILE`), die Variablen sind vor dem Start weg, `$env` zeigt also kein Geheimnis. `WithDatabaseRole(password)`
+gibt n8n eine eigene Postgres-Rolle, der nur seine Datenbank gehört; der Startbefehl legt sie mit dem Admin des Servers an, dessen Zugangsdaten danach weg
+sind. Eine Anmeldung, die n8ns Grenze von fünf pro Minute und E-Mail ablehnt, wartet und versucht es erneut. Das Image ist auf
 `n8nio/n8n:3.4.3` festgelegt.
 
 ## Ausführbares Beispiel

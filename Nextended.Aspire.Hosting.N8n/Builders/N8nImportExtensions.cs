@@ -228,8 +228,11 @@ public static class N8nImportExtensions
                 var commands = new List<string> { "set -e" };
                 if (resource.ImportWorkflowsPath is not null)
                     commands.Add($"echo '[n8n-import] importing workflows...' && n8n import:workflow --separate --input={WorkflowsMountTarget}");
+                // 2.x publishes a version (publish:workflow); 1.x activates (update:workflow, gone in 2.x)
                 foreach (var id in resource.ActiveWorkflowIds)
-                    commands.Add($"echo '[n8n-import] publishing workflow {id}...' && n8n publish:workflow --id={id}");
+                    commands.Add(resource.ImageMajorVersion < 2
+                        ? $"echo '[n8n-import] activating workflow {id}...' && n8n update:workflow --id={id} --active=true"
+                        : $"echo '[n8n-import] publishing workflow {id}...' && n8n publish:workflow --id={id}");
                 if (resource.ImportCredentialsPath is not null)
                     commands.Add($"echo '[n8n-import] importing credentials...' && n8n import:credentials --separate --input={CredentialsMountTarget}");
                 commands.Add("echo '[n8n-import] done'");
@@ -243,6 +246,18 @@ public static class N8nImportExtensions
 
         importContainer.WithParentRelationship(resource);
         resource.ImportContainer = importContainer;
+
+        // the data directory of the instance too (with SQLite its database): set when the app host starts, after WithDataVolume and WithSqlite
+        app.Eventing.Subscribe<BeforeStartEvent>((_, _) =>
+        {
+            foreach (var mount in resource.Annotations.OfType<ContainerMountAnnotation>().Where(m => m.Target == N8nBuilderExtensions.Defaults.DataMountTarget))
+            {
+                if (!importContainer.Resource.Annotations.OfType<ContainerMountAnnotation>().Any(m => m.Target == mount.Target))
+                    importContainer.WithAnnotation(new ContainerMountAnnotation(mount.Source, mount.Target, mount.Type, mount.IsReadOnly));
+            }
+
+            return Task.CompletedTask;
+        });
 
         // Main instance (and transitively the workers) must wait for the import to finish.
         builder.WaitForCompletion(importContainer);

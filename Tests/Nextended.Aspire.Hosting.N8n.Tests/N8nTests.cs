@@ -5,6 +5,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Nextended.Aspire.Hosting.N8n.Builders;
 using Nextended.Aspire.Hosting.N8n.Resources;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Nextended.Aspire.Hosting.N8n.Tests;
@@ -143,14 +144,14 @@ public class N8nTests
         var hook = Decode(env["N8N_ASPIRE_HOOK"]);
         Assert.Contains("/rest/login", hook);
         Assert.Contains("browser-id", hook);
-        Assert.Equal(1, n8n.Resource.Annotations.OfType<CommandLineArgsCallbackAnnotation>().Count());
+        Assert.Single(n8n.Resource.Annotations.OfType<CommandLineArgsCallbackAnnotation>());
     }
 
     [Fact]
     public void ExternalPathPatterns_let_webhooks_forms_and_mcp_through()
     {
         Assert.Equal(
-            ["^/webhook/", "^/webhook-test/", "^/webhook-waiting/", "^/form/", "^/form-test/", "^/form-waiting/", "^/mcp/", "^/mcp-test/", "^/healthz"],
+            ["^/webhook/", "^/webhook-test/", "^/webhook-waiting/", "^/form/", "^/form-test/", "^/form-waiting/", "^/mcp/", "^/mcp-test/", "^/healthz", "^/static/og_image.png"],
             N8nAutoLoginExtensions.ExternalPathPatterns);
     }
 
@@ -191,6 +192,89 @@ public class N8nTests
         var n8n = RunBuilder().AddN8n("n8n");
 
         Assert.ThrowsAny<ArgumentException>(() => n8n.WithCredential(id, "x", "httpHeaderAuth", new Dictionary<string, object>()));
+    }
+
+    [Fact]
+    public async Task WithDatabaseRole_lets_the_start_command_set_up_a_role_of_its_own()
+    {
+        var builder = PublishBuilder();
+        var password = builder.AddParameter("n8n-db-password", secret: true);
+        var n8n = builder.AddN8n("n8n").WithDatabaseRole(password);
+
+        Assert.Equal("/bin/sh", Entrypoint(n8n.Resource));
+        var env = await EnvOf(n8n.Resource, publishing: true);
+        Assert.Equal("n8n", env["N8N_ASPIRE_DB_ROLE"]);
+        Assert.Equal("{n8n-db-password.value}", env["N8N_ASPIRE_DB_ROLE_PASSWORD"]);
+        // the admin the role is set up with; the setup moves it to files and unsets it
+        Assert.Equal("{n8n-pg-password.value}", env["DB_POSTGRESDB_PASSWORD"]);
+        Assert.Equal("n8nio/n8n:3.4.3", env["N8N_ASPIRE_IMAGE"]);
+        Assert.Contains("secretVariables = ['DB_POSTGRESDB_PASSWORD'", Decode(env["N8N_ASPIRE_SETUP"]));
+
+        // SQLite has no roles
+        var sqlite = RunBuilder().AddN8n("n8n").WithDatabaseRole(RunBuilder().AddParameter("x", secret: true)).WithSqlite();
+        Assert.False((await EnvOf(sqlite.Resource)).ContainsKey("N8N_ASPIRE_DB_ROLE"));
+    }
+
+    [Theory]
+    [InlineData("N8n")]
+    [InlineData("n8n-role")]
+    [InlineData("")]
+    public void WithDatabaseRole_refuses_names_that_need_quoting(string role)
+    {
+        var builder = RunBuilder();
+
+        Assert.ThrowsAny<ArgumentException>(() => builder.AddN8n("n8n").WithDatabaseRole(builder.AddParameter("p", secret: true), role));
+    }
+
+    [Fact]
+    public async Task Images_before_n8n_2_keep_the_settings_of_n8n_1()
+    {
+        var n8n = PublishBuilder().AddN8n("n8n").WithImageTag("1.110.1")
+            .WithWorkflowContents("""{ "id": "flow0000000001", "name": "On", "active": true, "nodes": [], "connections": {} }""");
+
+        var env = await EnvOf(n8n.Resource, publishing: true);
+        Assert.Equal("{n8n.bindings.http.url}", env["WEBHOOK_URL"]);
+        Assert.False(env.ContainsKey("N8N_WEBHOOK_URL"));
+        Assert.Equal("true", env["N8N_RUNNERS_ENABLED"]);
+
+        var local = RunBuilder().AddN8n("n8n").WithImageTag("1.110.1")
+            .WithWorkflowContents("""{ "id": "flow0000000001", "name": "On", "active": true, "nodes": [], "connections": {} }""");
+        var script = (await ArgsOf(local.ApplicationBuilder.Resources.Single(r => r.Name == "n8n-import")))[1];
+        Assert.Contains("n8n update:workflow --id=flow0000000001 --active=true", script);
+        Assert.DoesNotContain("publish:workflow", script);
+
+        // tags without a version count as current
+        Assert.Equal(int.MaxValue, RunBuilder().AddN8n("n8n").WithImageTag("stable").Resource.ImageMajorVersion);
+    }
+
+    [Fact]
+    public async Task The_workflow_import_writes_into_the_data_of_the_instance()
+    {
+        var builder = RunBuilder();
+        var n8n = builder.AddN8n("n8n").WithSqlite().WithDataVolume("app-n8n-data")
+            .WithWorkflowContents("""{ "id": "flow0000000001", "name": "On", "active": true, "nodes": [], "connections": {} }""");
+        builder.Configuration["DcpPublisher:CliPath"] = "dcp";
+        builder.Configuration["DcpPublisher:DashboardPath"] = "dashboard";
+        using var app = builder.Build();
+        await builder.Eventing.PublishAsync(new BeforeStartEvent(app.Services, app.Services.GetRequiredService<DistributedApplicationModel>()));
+
+        var import = builder.Resources.Single(r => r.Name == "n8n-import");
+        // with SQLite the import's database is the instance's file in that volume
+        var mount = Assert.Single(import.Annotations.OfType<ContainerMountAnnotation>(), m => m.Target == "/home/node/.n8n");
+        Assert.Equal(("app-n8n-data", ContainerMountType.Volume), (mount.Source, mount.Type));
+        Assert.Equal("sqlite", (await EnvOf(import))["DB_TYPE"]);
+    }
+
+    [Fact]
+    public void The_setup_script_was_checked_against_the_default_image()
+    {
+        // the setup script requires bcryptjs and pg from /usr/local/lib/node_modules/n8n/node_modules and relies on n8n's /rest/login and *_FILE variables:
+        // a new default tag needs those checked again (and VerifiedImageTag raised)
+        Assert.Equal(N8nStartCommand.VerifiedImageTag, RunBuilder().AddN8n("n8n").Resource.ImageTag);
+        var setup = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Content", "setup.js"));
+        Assert.Contains("'/usr/local/lib/node_modules/n8n'", setup);
+        Assert.Contains("n8nModule('bcryptjs')", setup);
+        Assert.Contains("n8nModule('pg')", setup);
     }
 
     [Fact]
@@ -246,7 +330,7 @@ public class N8nTests
     [Theory]
     [InlineData("auto-login.harness.js", "auto-login.js")]
     [InlineData("setup.harness.js", "setup.js")]
-    public void The_container_scripts_pass_their_harness(string harness, string script)
+    public async Task The_container_scripts_pass_their_harness(string harness, string script)
     {
         if (!NodeAvailable())
         {
@@ -262,8 +346,9 @@ public class N8nTests
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         Assert.True(process.WaitForExit(60_000), "the harness did not finish");
-        Assert.True(process.ExitCode == 0, $"{output.Result}\n{error.Result}");
-        Assert.Contains("all checks passed", output.Result);
+        var (stdout, stderr) = (await output, await error);
+        Assert.True(process.ExitCode == 0, stdout + stderr);
+        Assert.Contains("all checks passed", stdout);
     }
 
     private static bool NodeAvailable()

@@ -16,6 +16,7 @@ const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(';'
 
 async function main() {
   const logins = [];
+  let limited = false;
   // forward auth: a browser with the proxy's session cookie is signed in
   const proxy = await listen((req, res) => {
     res.writeHead(cookies(req)._proxy === 'ok' ? 202 : 401);
@@ -40,6 +41,14 @@ async function main() {
       req.on('end', () => {
         const { emailOrLdapLoginId, password } = JSON.parse(body);
         logins.push({ emailOrLdapLoginId, browserId: req.headers['browser-id'] });
+        // n8n's rate limit: the first sign-in of browser "busy" is refused once
+        if (req.headers['browser-id'] === 'busy' && !limited) {
+          limited = true;
+          res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' });
+          res.end(JSON.stringify({ message: 'Too many requests' }));
+          return;
+        }
+
         const ok = emailOrLdapLoginId === 'owner@example.com' && password === 'Secret123';
         res.writeHead(ok ? 200 : 401, ok
           ? { 'content-type': 'application/json', 'set-cookie': `n8n-auth=s-${req.headers['browser-id'] || ''}; Path=/; HttpOnly; SameSite=Lax` }
@@ -68,6 +77,7 @@ async function main() {
     password: 'Secret123',
     port: n8n.address().port,
     publicUrl: 'https://n8n.example.com',
+    retryCap: 50,
   }));
   process.env.N8N_ASPIRE_LOGIN_SETTINGS = settings;
   const hook = require(path.resolve(process.argv[2]));
@@ -121,6 +131,13 @@ async function main() {
   assert.deepStrictEqual(await response.json(), { host: 'n8n.example.com', proto: 'https' });
   response = await get('/rest/push?pushRef=x', { 'x-forwarded-host': 'proxy.example.com', 'x-forwarded-proto': 'http' });
   assert.deepStrictEqual(await response.json(), { host: 'proxy.example.com', proto: 'http' });
+
+  // n8n's five sign-ins a minute per email: a refused sign-in waits and tries again
+  const before = logins.length;
+  response = await get('/rest/login', { cookie: '_proxy=ok', 'browser-id': 'busy' });
+  assert.strictEqual(response.status, 200);
+  assert.match(response.headers.getSetCookie().join(';'), /n8n-auth=s-busy/);
+  assert.strictEqual(logins.length - before, 2);
 
   // a forward-auth endpoint that does not answer vouches for nobody
   proxy.close();

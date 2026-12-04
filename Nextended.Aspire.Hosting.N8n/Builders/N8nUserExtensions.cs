@@ -26,7 +26,8 @@ public static class N8nUserExtensions
     /// </remarks>
     /// <param name="builder">The n8n resource builder.</param>
     /// <param name="email">Login email of the owner account.</param>
-    /// <param name="password">Login password (min 8 chars, 1 number, 1 capital).</param>
+    /// <param name="password">Login password (min 8 chars, 1 number, 1 capital). For local runs: in publish mode it would land as plain text in the deployment
+    /// files (a warning says so), deployments take the <see cref="ReferenceExpression"/> overload with a secret parameter.</param>
     /// <param name="firstName">First name shown in the n8n UI. Default "Admin".</param>
     /// <param name="lastName">Last name shown in the n8n UI. Default "Owner".</param>
     public static IResourceBuilder<N8nResource> WithOwner(
@@ -42,7 +43,10 @@ public static class N8nUserExtensions
         SetOwner(builder, email, password, firstName, lastName);
         var resource = builder.Resource;
         if (builder.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        {
+            LogWarning($"n8n '{resource.Name}': WithOwner(string, string) writes the password as plain text into the deployment files; use WithOwner(ReferenceExpression, ReferenceExpression) with a secret parameter.");
             return builder;
+        }
 
         if (resource.OwnerConfigured)
             return builder;
