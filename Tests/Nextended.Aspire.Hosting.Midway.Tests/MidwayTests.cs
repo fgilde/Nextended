@@ -76,7 +76,7 @@ public class MidwayTests
         Assert.Equal("midway", midway.Name);
         var image = Assert.Single(midway.Annotations.OfType<ContainerImageAnnotation>());
         Assert.Equal("ghcr.io/fgilde/midway", image.Image);
-        Assert.Equal("v0.1.0", image.Tag);
+        Assert.Equal("v0.1.3", image.Tag);
         Assert.Empty(midway.Annotations.OfType<ContainerImagePullPolicyAnnotation>());
 
         var http = Assert.Single(midway.Annotations.OfType<EndpointAnnotation>());

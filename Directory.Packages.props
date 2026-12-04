@@ -32,9 +32,7 @@
     <PackageVersion Include="Aspire.Hosting.Redis" Version="$(AspireVersion)" />
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="$(AspireVersion)" />
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Ollama" Version="17.0.0-beta.1078" />
-    <!-- Nextended.Aspire.Hosting.Midway builds against ..\Midway\src\Midway.Client when that
-         repository is checked out next to this one; this is the fallback package. -->
-    <PackageVersion Include="Midway.Client" Version="0.1.0" />
+    <PackageVersion Include="MidwayProxy.Client" Version="0.1.3" />
   </ItemGroup>
 
   <!--

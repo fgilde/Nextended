@@ -18,22 +18,8 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
   </ItemGroup>
 
-  <!-- Midway.Client (rules, models, the test client) is not on nuget.org yet. While the Midway
-       repository sits next to this one (..\..\Midway), build against its source; everywhere else
-       (CI, a fresh clone) fall back to the package, whose version is in Directory.Packages.props.
-       A package packed from the checkout depends on Midway's local "-dev" version (NU5104 is
-       silenced for that case only); a release build without the checkout depends on the package. -->
-  <PropertyGroup>
-    <MidwayClientProject>$(MSBuildThisFileDirectory)..\..\Midway\src\Midway.Client\Midway.Client.csproj</MidwayClientProject>
-  </PropertyGroup>
-  <PropertyGroup Condition="Exists('$(MidwayClientProject)')">
-    <NoWarn>$(NoWarn);NU5104</NoWarn>
-  </PropertyGroup>
-  <ItemGroup Condition="Exists('$(MidwayClientProject)')">
-    <ProjectReference Include="$(MidwayClientProject)" />
-  </ItemGroup>
-  <ItemGroup Condition="!Exists('$(MidwayClientProject)')">
-    <PackageReference Include="Midway.Client" />
+  <ItemGroup>
+    <PackageReference Include="MidwayProxy.Client" />
   </ItemGroup>
 
 </Project>
