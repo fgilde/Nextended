@@ -102,6 +102,21 @@ public class MidwayTests
     }
 
     [Fact]
+    public void Publishing_KeepsEveryListenerInside_AndTakesAVolumeWhenAskedFor()
+    {
+        var midway = Builder(publish: true).AddMidway()
+            .WithForwardListener(decryptHttps: true)
+            .WithCaptureListener("webhooks")
+            .WithDataVolume("shop-midway-data");
+
+        var endpoints = midway.Resource.Annotations.OfType<EndpointAnnotation>().ToList();
+        Assert.Equal(["http", MidwayResource.OutboundRouteName, "webhooks"], endpoints.Select(e => e.Name));
+        Assert.All(endpoints, e => Assert.False(e.IsExternal));
+        var volume = Assert.Single(midway.Resource.Annotations.OfType<ContainerMountAnnotation>());
+        Assert.Equal(("shop-midway-data", "/data"), (volume.Source, volume.Target));
+    }
+
+    [Fact]
     public async Task ProxiedReference_PointsServiceDiscoveryAtMidway_AndDropsHttps()
     {
         var builder = Builder();

@@ -25,7 +25,7 @@ public static class MidwayBuilderExtensions
     /// <param name="image">Override the container image (default <c>ghcr.io/fgilde/midway</c>).</param>
     /// <param name="tag">Override the image tag (default <c>latest</c>).</param>
     /// <remarks>
-    /// Until the image is published, build it from a checkout of the Midway repository:
+    /// To run a change of Midway itself, build the image from a checkout of the Midway repository:
     /// <c>builder.AddMidway().WithDockerfile(@"..\..\Midway")</c>.
     /// </remarks>
     public static IResourceBuilder<MidwayResource> AddMidway(

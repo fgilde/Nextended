@@ -216,9 +216,25 @@ await midway.AssertCountAsync("POST /webhooks/**", 1);
 
 `midway.CreateMidwayClientAsync()` on the resource builder does the same once the app runs.
 
+## Deploying
+
+Publishing (`aspire publish`, Azure Container Apps, Docker Compose, Kubernetes) takes Midway along with its routes, rules and settings. Two things differ from a local run:
+
+- **No default volume.** Rules, settings and the certificate authority HTTPS is decrypted with live in `/data`; give a deployment a volume of its own so the CA stays the same across restarts (clients that pinned it keep working):
+
+  ```csharp
+  var midway = builder.AddMidway()
+      .WithForwardListener(decryptHttps: true)
+      .WithCaptureListener("webhooks");
+  if (builder.ExecutionContext.IsPublishMode)
+      midway.WithDataVolume("shop-midway-data");
+  ```
+
+- **The listeners stay inside.** No endpoint is external unless you make it so. On Azure Container Apps the UI is the app's HTTP ingress and every listener an `additionalPortMappings` entry (plain TCP, which a forward proxy needs: an HTTP ingress does not pass `CONNECT` on), reached inside the environment as `http://midway:9000`, `http://midway:9001`; Docker Compose exposes them on its network only. To open the UI to people, put a sign-in in front: `WithLogin`, `WithSingleSignOn`, or a sign-in proxy (oauth2-proxy) whose upstream is `midway.HttpEndpoint`.
+
 ## Building the image locally
 
-Until `ghcr.io/fgilde/midway` is published, build it from a checkout of the Midway repository — Aspire's own `WithDockerfile` works on the Midway builder (the "always pull" policy is dropped for a local build):
+To run a change of Midway itself, build the image from a checkout of the Midway repository — Aspire's own `WithDockerfile` works on the Midway builder (the "always pull" policy is dropped for a local build):
 
 ```csharp
 builder.AddMidway().WithDockerfile(@"..\..\Midway");

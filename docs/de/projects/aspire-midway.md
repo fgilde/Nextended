@@ -157,9 +157,25 @@ await midway.WaitForExchangeAsync("POST /orders status:2xx");
 await midway.AssertNoFailuresAsync("listener:api");
 ```
 
+## Deployment
+
+Beim Veröffentlichen (`aspire publish`, Azure Container Apps, Docker Compose, Kubernetes) geht Midway mit Routen, Regeln und Einstellungen mit. Zwei Dinge sind anders als lokal:
+
+- **Kein Standard-Volume.** Regeln, Einstellungen und die Zertifizierungsstelle, mit der HTTPS entschlüsselt wird, liegen in `/data`; geben Sie einem Deployment ein eigenes Volume, damit die CA über Neustarts gleich bleibt (Clients, die sie sich gemerkt haben, funktionieren weiter):
+
+  ```csharp
+  var midway = builder.AddMidway()
+      .WithForwardListener(decryptHttps: true)
+      .WithCaptureListener("webhooks");
+  if (builder.ExecutionContext.IsPublishMode)
+      midway.WithDataVolume("shop-midway-data");
+  ```
+
+- **Die Listener bleiben drinnen.** Kein Endpunkt ist extern, außer Sie machen ihn dazu. Auf Azure Container Apps ist die Oberfläche der HTTP-Ingress der App und jeder Listener ein Eintrag in `additionalPortMappings` (reines TCP, das ein Forward-Proxy braucht: ein HTTP-Ingress reicht `CONNECT` nicht weiter), innerhalb der Umgebung erreichbar als `http://midway:9000`, `http://midway:9001`; Docker Compose gibt sie nur im eigenen Netz frei. Um die Oberfläche für Menschen zu öffnen, stellen Sie eine Anmeldung davor: `WithLogin`, `WithSingleSignOn` oder einen Anmelde-Proxy (oauth2-proxy) mit `midway.HttpEndpoint` als Upstream.
+
 ## Image lokal bauen
 
-Bis `ghcr.io/fgilde/midway` veröffentlicht ist, aus einem Checkout des Midway-Repositorys bauen:
+Um eine Änderung an Midway selbst laufen zu lassen, das Image aus einem Checkout des Midway-Repositorys bauen:
 
 ```csharp
 builder.AddMidway().WithDockerfile(@"..\..\Midway");
