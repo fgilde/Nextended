@@ -41,7 +41,7 @@ fs.writeFileSync(fakeCli, `
 const fs = require('fs');
 const input = process.argv.find((a) => a.startsWith('--input=')).slice(8);
 fs.cpSync(input, ${JSON.stringify(imported)}, { recursive: true });
-fs.writeFileSync(${JSON.stringify(path.join(root, 'args.json'))}, JSON.stringify({ args: process.argv.slice(2), user: process.env.DB_POSTGRESDB_USER, password: process.env.DB_POSTGRESDB_PASSWORD }));
+fs.writeFileSync(${JSON.stringify(path.join(root, 'args.json'))}, JSON.stringify({ args: process.argv.slice(2), user: process.env.DB_POSTGRESDB_USER, password: process.env.DB_POSTGRESDB_PASSWORD, rotation: process.env.N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION }));
 `);
 
 const secrets = {
@@ -99,6 +99,8 @@ assert.ok(!log.some((q) => /REASSIGN|DROP/i.test(q.sql)), 'nothing outside its d
 // the credentials are imported as the role, with the values of their variables, the files removed afterwards
 const run = JSON.parse(fs.readFileSync(path.join(root, 'args.json'), 'utf8'));
 assert.deepStrictEqual(run.args.slice(0, 2), ['import:credentials', '--separate']);
+// before n8n's first start there is no data encryption key in the database: the import takes the instance key
+assert.strictEqual(run.rotation, 'false');
 assert.deepStrictEqual([run.user, run.password], ['n8n', secrets.role]);
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(imported, '0.json'), 'utf8')).data, { name: 'X-Api-Key', value: secrets.credential });
 assert.ok(!fs.existsSync(path.join(dir, 'credentials')));

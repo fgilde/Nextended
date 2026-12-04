@@ -137,7 +137,10 @@ async function main() {
       const data = Object.fromEntries(Object.entries(credential.data || {}).map(([key, value]) => [key, resolve(value)]));
       fs.writeFileSync(path.join(target, `${index}.json`), JSON.stringify({ ...credential, data }), { mode: 0o600 });
     });
-    const result = spawnSync(cli[0], [...cli.slice(1), 'import:credentials', '--separate', `--input=${target}`], { stdio: 'inherit', env });
+    // n8n 3 keeps its data encryption keys in the database and seeds them when the instance starts the first time; before that a CLI import finds
+    // "No active encryption key". The import encrypts with the instance key instead (the legacy format), which n8n keeps reading once it has seeded them
+    const result = spawnSync(cli[0], [...cli.slice(1), 'import:credentials', '--separate', `--input=${target}`],
+      { stdio: 'inherit', env: { ...env, N8N_ENV_FEAT_ENCRYPTION_KEY_ROTATION: 'false' } });
     if (result.status !== 0) {
       console.error('[n8n-aspire] the managed credentials could not be imported; n8n starts without them');
     }
