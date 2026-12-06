@@ -118,6 +118,41 @@ public static class N8nUserExtensions
         return SetOwner(builder, email, password, firstName, lastName);
     }
 
+    /// <summary>The start of a key of <see cref="WithOwnerApiKey"/>: n8n checks such keys by their value instead of as a token it signed itself.</summary>
+    public const string ApiKeyPrefix = "n8n_api_";
+
+    /// <summary>
+    /// A key of n8n's public API (<c>/api/v1</c>, header <c>X-N8N-API-KEY</c>) that acts as the owner, with a value the app host chooses: a service that
+    /// gets the same value can call n8n at runtime, e.g. to write credentials. A hook keeps it once n8n runs (<c>n8n.ready</c>, after the owner of
+    /// <see cref="WithOwner(IResourceBuilder{N8nResource}, ReferenceExpression, ReferenceExpression, string, string)"/> is set up): on every start the key
+    /// of <paramref name="label"/> is replaced, in run and publish mode alike. The value never reaches n8n's <c>$env</c>.
+    /// </summary>
+    /// <param name="builder">The n8n resource builder.</param>
+    /// <param name="apiKey">The key, starting with <see cref="ApiKeyPrefix"/>, e.g. <c>ReferenceExpression.Create($"{N8nUserExtensions.ApiKeyPrefix}{secret}")</c>.</param>
+    /// <param name="label">The key's name in n8n's settings; a key of the owner with this label is replaced.</param>
+    /// <param name="scopes">What the key may do, n8n's API key scopes (e.g. <c>credential:create</c>, <c>credential:update</c>, <c>credential:delete</c>).</param>
+    public static IResourceBuilder<N8nResource> WithOwnerApiKey(
+        this IResourceBuilder<N8nResource> builder,
+        ReferenceExpression apiKey,
+        string label,
+        params string[] scopes)
+    {
+        ArgumentNullException.ThrowIfNull(apiKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        if (scopes is not { Length: > 0 } || scopes.Any(s => string.IsNullOrWhiteSpace(s) || s.Contains(',')))
+            throw new ArgumentException("An API key needs at least one scope, without commas.", nameof(scopes));
+
+        var resource = builder.Resource;
+        if (resource.OwnerPassword is null)
+            throw new InvalidOperationException("WithOwnerApiKey keeps a key of the owner: call WithOwner first.");
+
+        resource.OwnerApiKey = apiKey;
+        resource.OwnerApiKeyLabel = label;
+        resource.OwnerApiKeyScopes = scopes;
+        N8nStartCommand.Ensure(builder);
+        return builder;
+    }
+
     private static IResourceBuilder<N8nResource> SetOwner(IResourceBuilder<N8nResource> builder, object email, object password, string firstName, string lastName)
     {
         var resource = builder.Resource;

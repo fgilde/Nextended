@@ -78,7 +78,7 @@ Provides extension methods for enabling n8n queue mode (Redis + worker container
 
 `static class`
 
-Provides extension methods to seed the n8n owner account on startup, so a freshly started instance is immediately usable (login + REST/public API) without the interactive setup screen.
+Provides extension methods to seed the n8n owner account on startup, so a freshly started instance is immediately usable (login + REST/public API) without the interactive setup screen. `WithOwnerApiKey(key, label, scopes)` keeps a public API key of the owner with a value the app host chooses (prefix `ApiKeyPrefix`, `n8n_api_`).
 
 ## Nextended.Aspire.Hosting.N8n.Client
 

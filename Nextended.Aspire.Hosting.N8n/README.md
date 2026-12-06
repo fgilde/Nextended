@@ -257,12 +257,30 @@ n8n.WithCredential("ollama0000000001", "Ollama", "ollamaApi",
 Values are strings or anything Aspire resolves (parameters, endpoint references, expressions). Changes made
 in n8n's editor are replaced on the next start.
 
+### The owner's API key (`WithOwnerApiKey`)
+
+A service of the app host that should call n8n's public API (`/api/v1`, header `X-N8N-API-KEY`) at runtime, e.g. to write a credential when
+a setting changes, gets a key with a value the app host chooses. n8n issues its own keys only in its settings page; a key starting with
+`N8nUserExtensions.ApiKeyPrefix` (`n8n_api_`, n8n's older format) is checked by its value. An n8n external hook keeps it as a key of the owner
+once n8n runs (`n8n.ready`): on every start the key of the label is replaced, with exactly the given scopes, in run and publish mode.
+
+```csharp
+var secret = builder.AddParameter("n8n-public-api-key", secret: true);
+var key = ReferenceExpression.Create($"{N8nUserExtensions.ApiKeyPrefix}{secret}");
+
+n8n.WithOwner(ReferenceExpression.Create($"{email}"), ReferenceExpression.Create($"{password}"))
+    .WithOwnerApiKey(key, "App services", "credential:create", "credential:update", "credential:delete");
+api.WithEnvironment("N8n__Url", n8n.GetHttpEndpoint()).WithEnvironment("N8n__ApiKey", key);
+```
+
+The value never reaches `$env`. Give the key only the scopes the service needs: n8n checks them on every call.
+
 ### No secrets in `$env`
 
 Workflows can read the container's variables with `$env` once `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`. With the start command (`WithOwner`,
-`WithAutoLogin`, `WithCredential`, `WithDatabaseRole`) the setup writes `DB_POSTGRESDB_PASSWORD`, `N8N_ENCRYPTION_KEY`, `QUEUE_BULL_REDIS_PASSWORD`
+`WithAutoLogin`, `WithCredential`, `WithOwnerApiKey`, `WithDatabaseRole`) the setup writes `DB_POSTGRESDB_PASSWORD`, `N8N_ENCRYPTION_KEY`, `QUEUE_BULL_REDIS_PASSWORD`
 and the owner's password hash into files only the n8n user reads, hands n8n their `*_FILE` variables and unsets the values, and unsets every
-`N8N_ASPIRE_*` variable (owner password, credential values, the admin of the database server). n8n's file nodes are limited to `~/.n8n-files` and its
+`N8N_ASPIRE_*` variable (owner password, credential values, the owner's API key, the admin of the database server). n8n's file nodes are limited to `~/.n8n-files` and its
 Execute Command node is off by default, so workflows do not reach those files either.
 
 ### A note on `WithBasicAuth`

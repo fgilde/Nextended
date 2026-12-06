@@ -91,6 +91,7 @@ var n8n = builder.AddN8n("n8n")
 | `WithOwner(email, password)` | The owner, set up by n8n on every start (also in publish mode) |
 | `WithAutoLogin(verifyUrl, signOutUrl?)` | One sign-in behind an authenticating proxy (see below) |
 | `WithCredential(id, name, type, data)` | A credential written into n8n before every start |
+| `WithOwnerApiKey(key, label, scopes)` | A public API key of the owner with a value of the app host (see below) |
 | `WithBasicAuth(user, pw)` | Legacy basic auth — only n8n < 1.0 (see note below) |
 
 Secrets (encryption key, Redis password) accept either a plain string (simple) or an
@@ -155,6 +156,28 @@ instant new sign-in. Everyone the proxy lets in works as the owner. The setup re
 variables before n8n starts, and passes the database password, the encryption key, the Redis password and the owner's hash as files
 (`*_FILE`), so `$env` shows no secret. `WithDatabaseRole(password)` gives n8n a Postgres role that owns its database only, created by the start command
 with the server's admin, whose credentials are gone once n8n runs. A sign-in refused by n8n's limit of five a minute per email waits and tries again.
+
+## The owner's API key
+
+`WithOwnerApiKey(key, label, scopes)` gives a service of the app host a key of n8n's public API (`/api/v1`, header `X-N8N-API-KEY`) that acts as
+the owner, with only the scopes you name: the service gets the same value as configuration and can, for example, write credentials at runtime.
+n8n issues its own keys only in its settings page (signed tokens, shown once); this key is a value the app host chooses, starting with
+`N8nUserExtensions.ApiKeyPrefix` (`n8n_api_`, n8n's older key format, which n8n checks by value). An n8n external hook keeps it once n8n runs
+(`n8n.ready`, after the owner is set up): on every start the owner's key of that label is replaced, with the scopes given, in run and publish mode.
+
+```csharp
+var secret = builder.AddParameter("n8n-public-api-key", secret: true);
+var key = ReferenceExpression.Create($"{N8nUserExtensions.ApiKeyPrefix}{secret}");
+
+n8n.WithOwnerApiKey(key, "App services", "credential:create", "credential:update", "credential:delete");
+builder.AddProject<Projects.Api>("api")
+    .WithEnvironment("N8n__Url", n8n.GetHttpEndpoint())
+    .WithEnvironment("N8n__ApiKey", key);
+```
+
+The key never reaches n8n's `$env` (the setup writes it into a file only the n8n user reads and unsets the variable). It needs `WithOwner`.
+Scopes are n8n's API key scopes (`workflow:read`, `credential:create`, ...); n8n checks them on every call. The hook uses n8n's own database
+access (`user_api_keys`); the image tag it was checked against is the default one.
 
 ## Seeding Workflows & Credentials
 

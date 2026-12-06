@@ -72,6 +72,24 @@ gibt n8n eine eigene Postgres-Rolle, der nur seine Datenbank gehört; der Startb
 sind. Eine Anmeldung, die n8ns Grenze von fünf pro Minute und E-Mail ablehnt, wartet und versucht es erneut. Das Image ist auf
 `n8nio/n8n:3.4.3` festgelegt.
 
+## API-Schlüssel des Besitzers
+
+`WithOwnerApiKey(key, label, scopes)` gibt einem Dienst des AppHosts einen Schlüssel für n8ns öffentliche API (`/api/v1`, Header
+`X-N8N-API-KEY`), der als Besitzer handelt, nur mit den genannten Scopes: der Dienst bekommt denselben Wert als Konfiguration und kann zur
+Laufzeit etwa Zugangsdaten schreiben. n8n stellt eigene Schlüssel nur auf seiner Einstellungsseite aus; dieser ist ein Wert des AppHosts mit
+`N8nUserExtensions.ApiKeyPrefix` (`n8n_api_`, n8ns älteres Format, das n8n am Wert prüft) vorne. Ein n8n-External-Hook legt ihn an, sobald n8n
+läuft (`n8n.ready`, nach dem Besitzer): bei jedem Start wird der Schlüssel dieses Labels ersetzt, mit genau diesen Scopes, im Run- und im Publish-Modus.
+
+```csharp
+var secret = builder.AddParameter("n8n-public-api-key", secret: true);
+var key = ReferenceExpression.Create($"{N8nUserExtensions.ApiKeyPrefix}{secret}");
+
+n8n.WithOwnerApiKey(key, "App services", "credential:create", "credential:update", "credential:delete");
+api.WithEnvironment("N8n__Url", n8n.GetHttpEndpoint()).WithEnvironment("N8n__ApiKey", key);
+```
+
+Der Schlüssel landet nie in `$env` von n8n; `WithOwner` ist Voraussetzung.
+
 ## Ausführbares Beispiel
 
 Im Repository liegt ein vollständiger, startbarer AppHost:

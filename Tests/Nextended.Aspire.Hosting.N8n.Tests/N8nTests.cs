@@ -148,6 +148,36 @@ public class N8nTests
     }
 
     [Fact]
+    public void WithOwnerApiKey_needs_the_owner_and_a_scope()
+    {
+        var n8n = RunBuilder().AddN8n("n8n");
+        var key = ReferenceExpression.Create($"n8n_api_secret");
+
+        Assert.Throws<InvalidOperationException>(() => n8n.WithOwnerApiKey(key, "App", "credential:create"));
+        n8n.WithOwner("owner@example.com", "Secret123");
+        Assert.Throws<ArgumentException>(() => n8n.WithOwnerApiKey(key, "App"));
+        Assert.Throws<ArgumentException>(() => n8n.WithOwnerApiKey(key, "App", "credential:create,credential:delete"));
+    }
+
+    [Fact]
+    public async Task WithOwnerApiKey_ships_its_hook_with_the_key_in_a_variable_of_the_setup()
+    {
+        var builder = PublishBuilder();
+        var secret = builder.AddParameter("n8n-public-api-key", secret: true);
+        var n8n = builder.AddN8n("n8n").WithOwner(ReferenceExpression.Create($"owner@example.com"), ReferenceExpression.Create($"Secret123"))
+            .WithOwnerApiKey(ReferenceExpression.Create($"{N8nUserExtensions.ApiKeyPrefix}{secret}"), "App services", "credential:create", "credential:delete");
+
+        var env = await EnvOf(n8n.Resource, publishing: true);
+        Assert.Equal("n8n_api_{n8n-public-api-key.value}", env["N8N_ASPIRE_API_KEY"]);   // unset by the setup before n8n starts
+        Assert.Equal("App services", env["N8N_ASPIRE_API_KEY_LABEL"]);
+        Assert.Equal("credential:create,credential:delete", env["N8N_ASPIRE_API_KEY_SCOPES"]);
+        var hook = Decode(env["N8N_ASPIRE_API_KEY_HOOK"]);
+        Assert.Contains("ready: [", hook);
+        Assert.Contains("getRepository('ApiKey')", hook);
+        Assert.Single(n8n.Resource.Annotations.OfType<CommandLineArgsCallbackAnnotation>());
+    }
+
+    [Fact]
     public void ExternalPathPatterns_let_webhooks_forms_and_mcp_through()
     {
         Assert.Equal(
@@ -339,7 +369,7 @@ public class N8nTests
     [Fact]
     public void The_embedded_scripts_are_the_ones_in_the_content_folder()
     {
-        foreach (var name in new[] { "setup.js", "auto-login.js" })
+        foreach (var name in new[] { "setup.js", "auto-login.js", "api-key.js" })
         {
             using var stream = typeof(N8nResource).Assembly.GetManifestResourceStream($"N8n/{name}");
             Assert.NotNull(stream);
@@ -351,6 +381,7 @@ public class N8nTests
     [Theory]
     [InlineData("auto-login.harness.js", "auto-login.js")]
     [InlineData("setup.harness.js", "setup.js")]
+    [InlineData("api-key.harness.js", "api-key.js")]
     public async Task The_container_scripts_pass_their_harness(string harness, string script)
     {
         if (!NodeAvailable())

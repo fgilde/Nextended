@@ -171,6 +171,15 @@ public sealed class N8nResource : ContainerResource, IResourceWithConnectionStri
     /// <summary>Where n8n's "Sign out" leads a vouched browser (<c>WithAutoLogin</c>).</summary>
     internal object? AutoLoginSignOutUrl { get; set; }
 
+    /// <summary>The owner's API key of <c>WithOwnerApiKey</c> (string or value provider), kept by a hook once n8n runs.</summary>
+    internal object? OwnerApiKey { get; set; }
+
+    /// <summary>The label of <see cref="OwnerApiKey"/> in n8n's API keys.</summary>
+    internal string? OwnerApiKeyLabel { get; set; }
+
+    /// <summary>The scopes of <see cref="OwnerApiKey"/>, e.g. <c>credential:create</c>.</summary>
+    internal string[] OwnerApiKeyScopes { get; set; } = [];
+
     /// <summary>The database role of <c>WithDatabaseRole</c>: n8n connects as it; the start command creates it with the server's admin credentials.</summary>
     internal string? DatabaseRole { get; set; }
 

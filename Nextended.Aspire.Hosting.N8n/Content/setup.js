@@ -1,6 +1,7 @@
 // Prepares the n8n container before n8n starts (Nextended.Aspire.Hosting.N8n): n8n's own database role, the bcrypt hash of the owner's password, the
-// auto-login hook and the managed credentials. Reads N8N_ASPIRE_* variables and writes /tmp/n8n-aspire/env, which the start command sources: secrets go
-// into files n8n reads through its *_FILE variables, and every secret variable and every N8N_ASPIRE_* variable is unset, so nothing secret reaches n8n's $env.
+// auto-login hook, the hook of the owner's API key and the managed credentials. Reads N8N_ASPIRE_* variables and writes /tmp/n8n-aspire/env, which the
+// start command sources: secrets go into files n8n reads through its *_FILE variables, and every secret variable and every N8N_ASPIRE_* variable is unset,
+// so nothing secret reaches n8n's $env.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -113,6 +114,7 @@ async function main() {
   }
 
   // the auto-login hook reads its settings from a file only the n8n user can read
+  const hooks = [];
   if (env.N8N_ASPIRE_HOOK) {
     const hook = path.join(dir, 'auto-login.js');
     fs.writeFileSync(hook, Buffer.from(env.N8N_ASPIRE_HOOK, 'base64'), { mode: 0o600 });
@@ -124,8 +126,24 @@ async function main() {
       port: Number(env.N8N_PORT || 5678),
       publicUrl: env.N8N_EDITOR_BASE_URL || null,
     }), { mode: 0o600 });
+    hooks.push(hook);
+  }
+
+  // the hook that keeps the owner's API key, its settings in a file only the n8n user can read
+  if (env.N8N_ASPIRE_API_KEY_HOOK) {
+    const hook = path.join(dir, 'api-key.js');
+    fs.writeFileSync(hook, Buffer.from(env.N8N_ASPIRE_API_KEY_HOOK, 'base64'), { mode: 0o600 });
+    fs.writeFileSync(path.join(dir, 'api-key.json'), JSON.stringify({
+      apiKey: env.N8N_ASPIRE_API_KEY,
+      label: env.N8N_ASPIRE_API_KEY_LABEL,
+      scopes: (env.N8N_ASPIRE_API_KEY_SCOPES || '').split(',').filter(Boolean),
+    }), { mode: 0o600 });
+    hooks.push(hook);
+  }
+
+  if (hooks.length > 0) {
     const separator = env.EXTERNAL_HOOK_FILES_SEPARATOR || ':';
-    lines.push(`export EXTERNAL_HOOK_FILES=${quote([env.EXTERNAL_HOOK_FILES, hook].filter(Boolean).join(separator))}`);
+    lines.push(`export EXTERNAL_HOOK_FILES=${quote([env.EXTERNAL_HOOK_FILES, ...hooks].filter(Boolean).join(separator))}`);
   }
 
   // managed credentials: values of {"env": "NAME"} come from the variable NAME; imported (by id, so updated in place) before n8n starts, the files removed again

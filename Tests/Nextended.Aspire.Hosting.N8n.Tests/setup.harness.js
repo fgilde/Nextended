@@ -51,6 +51,7 @@ const secrets = {
   owner: "Pa'ss1word",
   redis: 'redis-pw-4',
   credential: 'cwk_secret-5',
+  apiKey: 'n8n_api_secret-6',
 };
 const env = {
   PATH: process.env.PATH,
@@ -75,6 +76,10 @@ const env = {
   N8N_ASPIRE_HOOK: Buffer.from('module.exports = {};').toString('base64'),
   N8N_ASPIRE_LOGIN_VERIFY_URL: 'http://proxy:4180/oauth2/auth',
   N8N_ASPIRE_LOGIN_SIGNOUT_URL: 'https://auth/connect/endsession',
+  N8N_ASPIRE_API_KEY_HOOK: Buffer.from('module.exports = { key: 1 };').toString('base64'),
+  N8N_ASPIRE_API_KEY: secrets.apiKey,
+  N8N_ASPIRE_API_KEY_LABEL: 'App services',
+  N8N_ASPIRE_API_KEY_SCOPES: 'credential:create,credential:delete',
   EXTERNAL_HOOK_FILES: '/own/hooks.js',
   N8N_PORT: '5678',
   N8N_EDITOR_BASE_URL: 'https://n8n.example.com',
@@ -116,6 +121,14 @@ assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'auto-login.jso
   publicUrl: 'https://n8n.example.com',
 });
 
+// the hook of the owner's API key and its settings
+assert.strictEqual(fs.readFileSync(path.join(dir, 'api-key.js'), 'utf8'), 'module.exports = { key: 1 };');
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'api-key.json'), 'utf8')), {
+  apiKey: secrets.apiKey,
+  label: 'App services',
+  scopes: ['credential:create', 'credential:delete'],
+});
+
 // the environment n8n starts with: the start command sources the file (export and unset lines)
 const lines = fs.readFileSync(path.join(dir, 'env'), 'utf8').trim().split('\n');
 const final = { ...env };
@@ -140,7 +153,7 @@ for (const [name, secret] of Object.entries(secrets)) {
 assert.ok(!values.includes('hash-of-'), 'the owner hash is not in the environment');
 assert.ok(!Object.keys(final).some((name) => name.startsWith('N8N_ASPIRE_')));
 assert.strictEqual(final.DB_POSTGRESDB_USER, 'n8n');
-assert.strictEqual(final.EXTERNAL_HOOK_FILES, `/own/hooks.js:${path.join(dir, 'auto-login.js')}`);
+assert.strictEqual(final.EXTERNAL_HOOK_FILES, `/own/hooks.js:${path.join(dir, 'auto-login.js')}:${path.join(dir, 'api-key.js')}`);
 
 // n8n reads them from files only the n8n user can read
 const read = (name) => fs.readFileSync(final[`${name}_FILE`], 'utf8');
@@ -157,6 +170,7 @@ assert.strictEqual(bare.status, 0, bare.stderr);
 const bareEnv = fs.readFileSync(path.join(empty, 'env'), 'utf8');
 assert.ok(bareEnv.includes('export N8N_ENCRYPTION_KEY_FILE='));
 assert.ok(/unset .*N8N_ENCRYPTION_KEY/.test(bareEnv));
+assert.ok(!bareEnv.includes('EXTERNAL_HOOK_FILES'), 'no hook without one configured');
 
 // a moved n8n module: a clear message naming the image the setup was written for
 const moved = spawnSync(process.execPath, [path.resolve(process.argv[2])], {

@@ -27,7 +27,7 @@ internal static class N8nStartCommand
     /// </summary>
     internal const string VerifiedImageTag = "3.4.3";
 
-    /// <summary>Writes the setup script and runs it: database role, owner, auto-login, managed credentials, secrets as files.</summary>
+    /// <summary>Writes the setup script and runs it: database role, owner, auto-login, owner's API key, managed credentials, secrets as files.</summary>
     internal const string Setup = $"printenv {SetupVariable} | base64 -d > /tmp/n8n-aspire-setup.js && node /tmp/n8n-aspire-setup.js";
 
     internal const string Script = $"{Setup} && . /tmp/n8n-aspire/env && exec tini -- /docker-entrypoint.sh";
@@ -74,6 +74,14 @@ internal static class N8nStartCommand
             env[VerifyUrlVariable] = verifyUrl;
             if (Resolve(resource.AutoLoginSignOutUrl) is { } signOutUrl)
                 env[SignOutUrlVariable] = signOutUrl;
+        }
+
+        if (resource.OwnerApiKey is { } apiKey)
+        {
+            env["N8N_ASPIRE_API_KEY_HOOK"] = Base64("api-key.js");
+            env["N8N_ASPIRE_API_KEY"] = apiKey;
+            env["N8N_ASPIRE_API_KEY_LABEL"] = resource.OwnerApiKeyLabel!;
+            env["N8N_ASPIRE_API_KEY_SCOPES"] = string.Join(',', resource.OwnerApiKeyScopes);
         }
 
         ApplyCredentials(env, resource);
