@@ -119,6 +119,7 @@ Useful when parameters arrive from configuration or JSON and you want to avoid a
 - `net8.0`
 - `net9.0`
 - `net10.0`
+- `net11.0`
 
 ## Dependencies
 

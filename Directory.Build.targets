@@ -13,7 +13,7 @@
       scoped to Nextended.Core, the root of the dependency tree, so building anything in the
       solution triggers it.
 
-    * Nextended.Core multi-targets net8.0/net9.0/net10.0, and a ProjectReference build invokes
+    * Nextended.Core multi-targets net8.0/net9.0/net10.0/net11.0, and a ProjectReference build invokes
       its inner builds per TFM. MSBuild offers no clean "once per build" hook there, so the
       run-once logic lives in the script instead: -IfNeeded returns immediately when the stamp
       file is newer than every input, and takes a named mutex otherwise so concurrent inner

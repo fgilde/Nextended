@@ -126,6 +126,7 @@ var bytes = _cache.ExecuteWithCache(this, self => self.BuildThumbnail(imageId, 2
 - `net8.0`
 - `net9.0`
 - `net10.0`
+- `net11.0`
 
 ## Dependencies
 

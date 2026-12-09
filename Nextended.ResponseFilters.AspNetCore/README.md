@@ -78,6 +78,7 @@ The result filter is registered globally via `MvcOptions.Filters.AddService<Resp
 - `net8.0`
 - `net9.0`
 - `net10.0`
+- `net11.0`
 
 ## Dependencies
 

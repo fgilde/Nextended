@@ -158,6 +158,7 @@ The legacy [nExt.Core](https://www.nuget.org/packages/nExt.Core/) package is no 
 - `net8.0`
 - `net9.0`
 - `net10.0`
+- `net11.0`
 
 ## Dependencies
 

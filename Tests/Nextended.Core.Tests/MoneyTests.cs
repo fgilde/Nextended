@@ -14,7 +14,7 @@ namespace Nextended.Core.Tests
         [TestMethod]
         public void CanSerialize()
         {
-            var refAmount = new Money(new decimal(1026.62)).SetCurrency(Currency.Euro);
+            var refAmount = new Money(1026.62m).SetCurrency(Currency.Euro);
 
             var serialized = JsonSerializer.Serialize(refAmount);
 
@@ -30,7 +30,7 @@ namespace Nextended.Core.Tests
         {
             bool exceptionRaised1 = false;
             bool exceptionRaised2 = false;
-            var refAmount = new Money(new decimal(1026.62));
+            var refAmount = new Money(1026.62m);
             var eurGermanStr = "1026,62 €";
             var eurGerman2Str = "1.026,62 €";
             var usDollarStr = "$ 1,026.62";

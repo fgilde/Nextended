@@ -159,6 +159,7 @@ var bitmap = converter.Convert(myControl, typeof(BitmapSource), null, CultureInf
 - `net8.0-windows`
 - `net9.0-windows`
 - `net10.0-windows`
+- `net11.0-windows`
 
 ## Dependencies
 

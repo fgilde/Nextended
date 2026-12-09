@@ -51,7 +51,8 @@
         "netstandard2.1",
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [],
       "summary": {
@@ -68,7 +69,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core"
@@ -87,7 +89,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core",
@@ -107,7 +110,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core",
@@ -128,7 +132,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core"
@@ -147,7 +152,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.ResponseFilters"
@@ -166,7 +172,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core",
@@ -186,7 +193,8 @@
       "frameworks": [
         "net8.0-windows",
         "net9.0-windows",
-        "net10.0-windows"
+        "net10.0-windows",
+        "net11.0-windows"
       ],
       "dependencies": [
         "Nextended.Core",
@@ -206,7 +214,8 @@
       "frameworks": [
         "net8.0",
         "net9.0",
-        "net10.0"
+        "net10.0",
+        "net11.0"
       ],
       "dependencies": [
         "Nextended.Core",
@@ -245,8 +254,6 @@
       "slug": "aspire",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -265,8 +272,6 @@
       "slug": "aspire-supabase",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -293,8 +298,6 @@
       "slug": "aspire-n8n",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -320,8 +323,6 @@
       "slug": "aspire-grafana",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -369,8 +370,6 @@
       "slug": "aspire-webdatastudio",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -395,8 +394,6 @@
       "slug": "aspire-aspireui",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -421,8 +418,6 @@
       "slug": "aspire-localai",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -448,8 +443,6 @@
       "slug": "aspire-php",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [
@@ -473,8 +466,6 @@
       "slug": "aspire-dbtools",
       "platform": "Cross-platform",
       "frameworks": [
-        "net8.0",
-        "net9.0",
         "net10.0"
       ],
       "dependencies": [

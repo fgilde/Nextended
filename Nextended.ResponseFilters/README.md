@@ -317,6 +317,7 @@ If you'd rather absorb filter failures (e.g. for a public CMS that must never 50
 - `net8.0`
 - `net9.0`
 - `net10.0`
+- `net11.0`
 
 ## Dependencies
 
