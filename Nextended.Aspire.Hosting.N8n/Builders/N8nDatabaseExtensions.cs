@@ -48,6 +48,8 @@ public static class N8nDatabaseExtensions
         string databaseName = N8nBuilderExtensions.Defaults.DatabaseName)
     {
         ArgumentNullException.ThrowIfNull(postgresServer);
+        // the automatic database has the same name: gone first, or the new one is refused as a duplicate
+        RemoveAutoDatabase(builder);
         var database = postgresServer.AddDatabase($"{builder.Resource.Name}-db", databaseName);
         return builder.WithDatabase(database);
     }
@@ -104,21 +106,23 @@ public static class N8nDatabaseExtensions
 
         var app = builder.ApplicationBuilder;
 
+        // the waits on the automatic database and on its server: left behind, n8n would wait for a resource that never starts
+        var removed = new HashSet<IResource>();
         if (resource.Database is { } autoDb)
-        {
-            var staleWaits = builder.Resource.Annotations
-                .OfType<WaitAnnotation>()
-                .Where(w => w.Resource == autoDb.Resource)
-                .Cast<IResourceAnnotation>()
-                .ToList();
-            foreach (var annotation in staleWaits)
-                builder.Resource.Annotations.Remove(annotation);
-
-            app.Resources.Remove(autoDb.Resource);
-        }
-
+            removed.Add(autoDb.Resource);
         if (resource.PostgresServer is { } autoServer)
-            app.Resources.Remove(autoServer.Resource);
+            removed.Add(autoServer.Resource);
+
+        var staleWaits = resource.Annotations
+            .OfType<WaitAnnotation>()
+            .Where(w => removed.Contains(w.Resource))
+            .Cast<IResourceAnnotation>()
+            .ToList();
+        foreach (var annotation in staleWaits)
+            resource.Annotations.Remove(annotation);
+
+        foreach (var stale in removed)
+            app.Resources.Remove(stale);
 
         resource.Database = null;
         resource.PostgresServer = null;
