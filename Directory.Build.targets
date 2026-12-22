@@ -40,4 +40,32 @@
 
   </Target>
 
+  <!--
+    Every assembly states its package version as its informational version, so About pages and
+    diagnostics can show it (before, Nextended.Core said nothing and apps showed whatever package
+    version they had been built against). Only the informational version: AssemblyVersion stays as
+    it is, so binding does not change.
+
+    The projects with GenerateAssemblyInfo=false keep their own Properties/AssemblyInfo.cs; for them
+    the SDK writes the informational version and nothing else.
+  -->
+  <PropertyGroup>
+    <InformationalVersion>$(PackageVersion)</InformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GenerateAssemblyInfo)' == 'false'">
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
+    <GenerateNeutralResourcesLanguageAttribute>false</GenerateNeutralResourcesLanguageAttribute>
+    <GenerateRepositoryUrlAttribute>false</GenerateRepositoryUrlAttribute>
+    <GenerateInternalsVisibleToAttributes>false</GenerateInternalsVisibleToAttributes>
+    <GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
+  </PropertyGroup>
+
 </Project>

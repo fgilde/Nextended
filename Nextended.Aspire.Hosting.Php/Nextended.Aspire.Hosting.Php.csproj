@@ -18,4 +18,8 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Aspire.Hosting 17.0.2 pulls YamlDotNet 18.1.0 (GHSA-r5w3-c3gf-w53h); lifted to the patched version for this package and its consumers -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
 </Project>

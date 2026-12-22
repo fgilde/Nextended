@@ -37,6 +37,8 @@
   <ItemGroup>
     <!-- Öffentliche Attribute + Hilfs‑API -->
     <PackageReference Include="Nextended.Core" GeneratePathProperty="true" />
+    <!-- Nextended.Core $(UsedCorePackageVersion) brings YamlDotNet 18.1.0 (GHSA-r5w3-c3gf-w53h): the patched version goes into the analyzer folder and to consumers -->
+    <PackageReference Include="YamlDotNet" />
     <!-- Rest nur intern -->
     <PackageReference Include="ClosedXML" PrivateAssets="all" />
     <PackageReference Include="ColorCode.HTML" PrivateAssets="all" />

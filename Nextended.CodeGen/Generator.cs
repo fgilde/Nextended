@@ -18,7 +18,7 @@ namespace Nextended.CodeGen
     [Generator]
     public sealed class MainGenerator : IIncrementalGenerator
     {
-        public static readonly Guid BuildId = new("62ae3a99-f173-424e-9b6b-3475061d3257");
+        public static readonly Guid BuildId = new("3e520c76-48f3-478a-8c9d-cc2b9b47f336");
 
         private bool attachDebugger = false;
         private bool generationEnabled = true;
@@ -377,6 +377,9 @@ namespace Nextended.CodeGen
         }
     }
 }
+
+
+
 
 
 

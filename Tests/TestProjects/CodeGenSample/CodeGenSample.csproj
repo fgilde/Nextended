@@ -13,6 +13,8 @@
 
     <!--<ProjectReference Include="..\Nextended.CodeGen\Nextended.CodeGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />-->
     <PackageReference Include="Nextended.CodeGen" /> 
+    <!-- the published Nextended.Core $(UsedCorePackageVersion) brings YamlDotNet 18.1.0 (GHSA-r5w3-c3gf-w53h) -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
